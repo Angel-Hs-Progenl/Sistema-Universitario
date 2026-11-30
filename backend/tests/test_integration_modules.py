@@ -216,7 +216,55 @@ def setup_evaluation(clients):
 
     assert clients["estudiante"].get(f"{EVD}/asignaciones/{ids[0]}").status_code == 404
 
-    assert admin.post(f"{EVD}/periodos/{period_id}/estado", json={"status": "abierto", "version": 1}).status_code == 200
+
+    # Comprobar que no se pueda abrir sin configurar rangos.
+    response = admin.post(
+        f"{EVD}/periodos/{period_id}/estado",
+        json={"status": "abierto", "version": 1},
+    )
+
+    assert response.status_code == 409, response.text
+
+    # Configurar rangos para la escala de 1 a 3.
+    response = admin.put(
+        f"{EVD}/periodos/{period_id}/rangos",
+        json={
+            "version": 1,
+            "ranges": [
+                {
+                    "label": "Área de oportunidad",
+                    "minimum": 1.0,
+                    "color": "#DC2626",
+                    "category": "oportunidad",
+                },
+                {
+                    "label": "Satisfactorio",
+                    "minimum": 2.0,
+                    "color": "#D97706",
+                    "category": "satisfactorio",
+                },
+                {
+                    "label": "Fortaleza",
+                    "minimum": 2.5,
+                    "color": "#16A34A",
+                    "category": "fortaleza",
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+    # Abrir el periodo con la versión actualizada.
+    response = admin.post(
+        f"{EVD}/periodos/{period_id}/estado",
+        json={
+            "status": "abierto",
+            "version": response.json()["version"],
+        },
+    )
+
+    assert response.status_code == 200, response.text
 
     return period_id, teacher, ids
 
@@ -252,9 +300,9 @@ def test_evaluation_persists_unique_answers_moderates_and_publishes(clients):
 
     assert clients["otro"].post(f"{EVD}/asignaciones/{ids[1]}/respuesta", json={"answers": {"q1": 3, "q2": 3, "q3": 3}}).status_code == 201
 
-    assert admin.post(f"{EVD}/periodos/{period}/estado", json={"status": "cerrado", "version": 2}).status_code == 200
+    assert admin.post(f"{EVD}/periodos/{period}/estado", json={"status": "cerrado", "version": 3}).status_code == 200
 
-    assert admin.post(f"{EVD}/periodos/{period}/estado", json={"status": "publicado", "version": 3}).status_code == 409
+    assert admin.post(f"{EVD}/periodos/{period}/estado", json={"status": "publicado", "version": 4}).status_code == 409
 
     comments = admin.get(f"{EVD}/comentarios?period_id={period}").json()
 
@@ -262,7 +310,7 @@ def test_evaluation_persists_unique_answers_moderates_and_publishes(clients):
 
     assert admin.post(f"{EVD}/comentarios/{comments[0]['id']}/revision", json={"public_comment": "Comentario revisado sin identidad."}).status_code == 200
 
-    assert admin.post(f"{EVD}/periodos/{period}/estado", json={"status": "publicado", "version": 3}).status_code == 200
+    assert admin.post(f"{EVD}/periodos/{period}/estado", json={"status": "publicado", "version": 4}).status_code == 200
 
     report = docente.get(f"{EVD}/resultados?period_id={period}").json()[0]
 
@@ -282,9 +330,20 @@ def test_evaluation_persists_unique_answers_moderates_and_publishes(clients):
 
     assert docente.get(f"{EVD}/reportes.csv?period_id={period}").status_code == 200
 
-    plan = admin.post(f"{EVD}/planes", json={"period_id": period, "teacher_id": teacher, "action": "Acción ficticia de mejora para la asignatura.", "due_date": (now() + timedelta(days=20)).isoformat()})
+    plan = admin.post(
+        f"{EVD}/planes",
+        json={
+            "period_id": period,
+            "teacher_id": teacher,
+            "opportunity_area": "Actividades prácticas.",
+            "action": "Acción ficticia de mejora para la asignatura.",
+            "implementation_date": (now() + timedelta(days=5)).isoformat(),
+            "due_date": (now() + timedelta(days=20)).isoformat(),
+            "expected_evidence": "Reportes de actividades realizadas.",
+        },
+    )
 
-    assert plan.status_code == 201
+    assert plan.status_code == 201, plan.text
 
     plan_id = plan.json()["id"]
 

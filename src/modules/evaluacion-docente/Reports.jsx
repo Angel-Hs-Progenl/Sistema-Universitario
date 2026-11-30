@@ -12,60 +12,71 @@ import {
   Status,
 } from "../../shared/Work";
 const BASE = "/evaluacion-docente";
-function analizarResultadosCuantitativos(report) {
-  const sections = (report.sections || []).filter(
-    (s) => Number.isFinite(s.average)
+
+function PerformanceLevel({ performance }) {
+  return (
+    <span
+      className="performance-level"
+      style={{ "--performance-color": performance?.color || "var(--muted)" }}
+    >
+      <span className="performance-indicator" aria-hidden="true" />
+      {performance?.label || "Sin clasificación"}
+    </span>
   );
+}
 
-  const questions = (report.questions || []).filter(
-    (q) => Number.isFinite(q.average)
+function QuantitativeDiagnosis({ report }) {
+  const sections = report.sections || [];
+  const questions = report.questions || [];
+  const groups = [
+    { category: "fortaleza", title: "Fortalezas identificadas", css: "quantitative-strength" },
+    { category: "oportunidad", title: "Áreas de oportunidad", css: "quantitative-improvement" },
+    { category: "satisfactorio", title: "Resultados satisfactorios", css: "" },
+  ];
+  const known = new Set(groups.map((group) => group.category));
+  const incomplete = [...sections, ...questions].some(
+    (item) => !known.has(item.performance?.category)
   );
-
-  const escalaMaxima = Math.max(
-    0,
-    ...(report.scale || []).map((o) => o.value)
+  return (
+    <section className="work-section">
+      <h3>Fortalezas y áreas de oportunidad</h3>
+      <p className="work-help">
+        Diagnóstico cuantitativo según las categorías de los rangos definidos por Dirección Académica.
+      </p>
+      {incomplete && (
+        <p className="work-note">
+          Hay resultados sin categoría institucional. Dirección Académica debe completar
+          la configuración de rangos. No se deducen categorías a partir de los nombres o colores.
+        </p>
+      )}
+      <div className="quantitative-results">
+        {groups.map(({ category, title, css }) => {
+          const ss = sections.filter((item) => item.performance?.category === category);
+          const qs = questions.filter((item) => item.performance?.category === category);
+          return (
+            <div key={category} className={`quantitative-card ${css}`}>
+              <h4>{title}</h4>
+              {ss.length > 0 && (
+                <p><strong>Secciones:</strong> {ss.map((item) => `${item.name} (${item.average.toFixed(2)})`).join(", ")}.</p>
+              )}
+              {qs.length > 0 && (
+                <>
+                  <p><strong>Preguntas:</strong> {qs.length} de {questions.length}.</p>
+                  <ul>{qs.map((item) => <li key={item.id}>{item.text} ({item.average.toFixed(2)})</li>)}</ul>
+                </>
+              )}
+              {!ss.length && !qs.length && (
+                <p>{incomplete ? "No hay resultados clasificados en esta categoría hasta el momento." : "No se identificaron resultados en esta categoría."}</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="work-help">
+        El diagnóstico cuantitativo es complementario al análisis de comentarios mediante inteligencia artificial y a la retroalimentación de Dirección Académica.
+      </p>
+    </section>
   );
-
-  const obtenerExtremos = (items) => {
-    if (!items.length) {
-      return {
-        mejores: [],
-        menores: [],
-        maximo: null,
-        minimo: null,
-        empate: false,
-      };
-    }
-
-    const maximo = Math.max(...items.map((i) => i.average));
-    const minimo = Math.min(...items.map((i) => i.average));
-
-    return {
-      mejores: items.filter((i) => i.average === maximo),
-      menores: items.filter((i) => i.average === minimo),
-      maximo,
-      minimo,
-      empate: maximo === minimo,
-    };
-  };
-
-  const secciones = obtenerExtremos(sections);
-  const preguntas = obtenerExtremos(questions);
-
-  const resultadoMaximo =
-    escalaMaxima > 0 &&
-    sections.length > 0 &&
-    questions.length > 0 &&
-    [...sections, ...questions].every(
-      (item) => item.average === escalaMaxima
-    );
-
-  return {
-    secciones,
-    preguntas,
-    escalaMaxima,
-    resultadoMaximo,
-  };
 }
 export function Results() {
   const { user } = useAuth(),
@@ -144,6 +155,17 @@ export function Results() {
                 >
                   <Download size={16} /> Exportar CSV
                 </a>
+
+                <a
+                className="button button-secondary"
+                href={`/api/v1${BASE}/reportes.xlsx?period_id=${id}${
+                  teacherFilter
+                    ? `&teacher_id=${encodeURIComponent(teacherFilter)}`
+                    : ""
+                }`}
+              >
+                <Download size={16} /> Exportar Excel
+              </a>
                 <button
                   className="button button-secondary"
                   onClick={() => window.print()}
@@ -289,9 +311,29 @@ export function Results() {
                         <dd>{report.response_count}</dd>
                       </div>
                       <div>
-                        <dt>Participantes</dt>
-                        <dd>{report.participant_count}</dd>
-                      </div>
+                      <dt>Participantes</dt>
+                      <dd>{report.participant_count}</dd>
+                    </div>
+
+                    <div>
+                      <dt>Nivel de desempeño</dt>
+                      <dd>
+                        <span
+                          className="performance-level"
+                          style={{
+                            "--performance-color":
+                              report.performance?.color || "var(--muted)",
+                          }}
+                        >
+                          <span
+                            className="performance-indicator"
+                            aria-hidden="true"
+                          />
+
+                          {report.performance?.label || "Sin clasificación"}
+                        </span>
+                      </dd>
+                    </div>
                     </dl>
                     <div
                       className="work-bars"
@@ -335,6 +377,7 @@ export function Results() {
                             <span>{s.name}</span>
                             <strong>{s.average.toFixed(2)}</strong>
                           </div>
+                          <PerformanceLevel performance={s.performance} />
                           <div className="work-bar-track" aria-hidden="true">
                             <span
                               style={{
@@ -359,6 +402,7 @@ export function Results() {
                               <th>Sección y pregunta</th>
                               <th>Peso</th>
                               <th>Promedio</th>
+                              <th>Nivel de desempeño</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -370,6 +414,7 @@ export function Results() {
                                 </td>
                                 <td>{q.weight}</td>
                                 <td>{q.average.toFixed(2)}</td>
+                                <td><PerformanceLevel performance={q.performance} /></td>
                               </tr>
                             ))}
                           </tbody>
@@ -378,112 +423,7 @@ export function Results() {
                     </details>
 
 
-                    <section className="work-section">
-                      <h3>Fortalezas y áreas de oportunidad</h3>
-
-                      <p className="work-help">
-                        Diagnóstico automático basado en los resultados
-                        cuantitativos de la evaluación docente.
-                      </p>
-
-                      {(() => {
-                        const analysis = analizarResultadosCuantitativos(report);
-                        const { secciones, preguntas, escalaMaxima, resultadoMaximo } =
-                          analysis;
-
-                        return (
-                          <div className="quantitative-results">
-
-                            <div className="quantitative-card quantitative-strength">
-                              <h4>Fortalezas identificadas</h4>
-
-                              {secciones.maximo !== null && (
-                                <strong className="quantitative-score">
-                                  {secciones.maximo.toFixed(2)} / {escalaMaxima}
-                                </strong>
-                              )}
-
-                              {resultadoMaximo ? (
-                                <p>
-                                  Todas las secciones y preguntas alcanzaron
-                                  la máxima calificación de la escala.
-                                </p>
-                              ) : secciones.empate ? (
-                                <p>
-                                  Todas las secciones presentan la misma
-                                  calificación. No existe una sección que
-                                  destaque sobre las demás.
-                                </p>
-                              ) : secciones.mejores.length > 0 ? (
-                                <p>
-                                  Las secciones mejor evaluadas corresponden a{" "}
-                                  <strong>
-                                    {secciones.mejores.map((s) => s.name).join(", ")}
-                                  </strong>.
-                                </p>
-                              ) : (
-                                <p>No hay resultados suficientes.</p>
-                              )}
-
-                              {!preguntas.empate && preguntas.mejores.length > 0 && (
-                                <p>
-                                  {preguntas.mejores.length} de las{" "}
-                                  {report.questions.length} preguntas alcanzaron
-                                  la puntuación más alta de{" "}
-                                  <strong>{preguntas.maximo.toFixed(2)}</strong>.
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="quantitative-card quantitative-improvement">
-                              <h4>Áreas de oportunidad</h4>
-
-                              {resultadoMaximo ? (
-                                <p>
-                                  No se identifican áreas de oportunidad a partir
-                                  de las calificaciones cuantitativas, debido a
-                                  que todos los resultados alcanzaron la máxima
-                                  puntuación.
-                                </p>
-                              ) : secciones.empate ? (
-                                <p>
-                                  No existen diferencias entre las calificaciones
-                                  de las secciones. Se recomienda revisar el
-                                  desempeño general y los resultados por pregunta.
-                                </p>
-                              ) : secciones.menores.length > 0 ? (
-                                <p>
-                                  Se recomienda revisar prioritariamente{" "}
-                                  <strong>
-                                    {secciones.menores.map((s) => s.name).join(", ")}
-                                  </strong>, al presentar la menor puntuación
-                                  relativa de{" "}
-                                  <strong>{secciones.minimo.toFixed(2)}</strong>.
-                                </p>
-                              ) : (
-                                <p>No hay resultados suficientes.</p>
-                              )}
-
-                              {!preguntas.empate && preguntas.menores.length > 0 && (
-                                <p>
-                                  {preguntas.menores.length} de las{" "}
-                                  {report.questions.length} preguntas presentan
-                                  la menor puntuación relativa de{" "}
-                                  <strong>{preguntas.minimo.toFixed(2)}</strong>.
-                                </p>
-                              )}
-                            </div>
-
-                          </div>
-                        );
-                      })()}
-
-                      <p className="work-help">
-                        El diagnóstico cuantitativo es complementario al análisis
-                        de comentarios mediante inteligencia artificial y a la
-                        retroalimentación de Dirección Académica.
-                      </p>
-                    </section>
+                    <QuantitativeDiagnosis report={report} />
 
                     <div className="work-bars question-chart-grid" aria-label="Gráfica de resultados por pregunta">
                       <h4>Promedios por pregunta</h4>
@@ -493,6 +433,7 @@ export function Results() {
                             <span>{q.text}</span>
                             <strong>{q.average.toFixed(2)}</strong>
                           </div>
+                          <PerformanceLevel performance={q.performance} />
                           <div className="work-bar-track" aria-hidden="true">
                             <span
                               style={{

@@ -886,3 +886,34 @@
     background-image: none !important;
   }
 }
+
+
+/* ===== Nivel de desempeño docente ===== */
+
+.performance-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.performance-indicator {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--performance-color);
+}
+
+@media print {
+  .performance-level {
+    font-size: 11px;
+    break-inside: avoid;
+  }
+
+  .performance-indicator {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
