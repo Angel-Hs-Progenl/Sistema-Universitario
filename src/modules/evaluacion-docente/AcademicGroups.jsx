@@ -19,7 +19,7 @@ function GenerateEvaluationsModal({ group, onClose, mutation }) {
       body: {
         period_id: Number(form.get("period_id")),
         group_id: group.id,
-        group_subject_id: Number(form.get("group_subject_id")),
+        group_subject_id: form.get("group_subject_id") === "all" ? null : Number(form.get("group_subject_id")),
       },
     }), "Evaluaciones del grupo generadas correctamente.");
     if (saved) onClose();
@@ -31,7 +31,7 @@ function GenerateEvaluationsModal({ group, onClose, mutation }) {
         <LoadState state={subjects} empty="Este grupo todavía no tiene materias asignadas">
           <form onSubmit={generate}>
             <MutationState state={mutation} />
-            <p className="work-help">Se creará una asignación por estudiante inscrito en el grupo para la materia seleccionada. Las asignaciones existentes no se duplicarán.</p>
+            <p className="work-help">Se generarán evaluaciones para los estudiantes activos, en una materia o en todas las materias. No se duplicarán las asignaciones existentes.</p>
             {!drafts.length && <p className="work-note">Necesitas preparar un período en borrador antes de generar evaluaciones.</p>}
             <Field name="period_id" label="Período en preparación" as="select" required defaultValue="">
               <option value="" disabled>Selecciona un período</option>
@@ -39,6 +39,7 @@ function GenerateEvaluationsModal({ group, onClose, mutation }) {
             </Field>
             <Field name="group_subject_id" label="Materia y docente" as="select" required defaultValue="">
               <option value="" disabled>Selecciona una materia</option>
+              <option value="all">Todas las materias y docentes</option>
               {subjects.data?.map((item) => <option key={item.id} value={item.id}>{item.subject} · {item.teacher_name}</option>)}
             </Field>
             <div className="work-actions">
@@ -51,10 +52,15 @@ function GenerateEvaluationsModal({ group, onClose, mutation }) {
     </Modal>
   );
 }
-function GroupSubjectsList({ group }) {
-  const subjects = useAsync(
+function GroupSubjectsList({
+  group,
+  onEdit,
+  onRemove,
+  refreshKey,
+  busy,
+}) {  const subjects = useAsync(
     () => api(`${BASE}/grupos/${group.id}/materias`),
-    [group.id]
+  [group.id, refreshKey]
   );
 
   const [search, setSearch] = useState("");
@@ -121,6 +127,29 @@ function GroupSubjectsList({ group }) {
                   >
                     Docente: {item.teacher_name}
                   </p>
+
+                  {group.active && (
+                    <div className="work-actions" style={{ marginTop: 10 }}>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={busy}
+                        onClick={() => onEdit(item)}
+                      >
+                        Editar
+                      </button>
+
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={busy}
+                        onClick={() => onRemove(item)}
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  )}
+
                 </article>
               ))}
 
@@ -141,7 +170,7 @@ function GroupSubjectsList({ group }) {
     </section>
   );
 }
-function GroupStudentsList({ group }) {
+function GroupStudentsList({ group, mutation, onManage }) {
   const students = useAsync(
     () => api(`${BASE}/grupos/${group.id}/estudiantes`),
     [group.id]
@@ -149,8 +178,10 @@ function GroupStudentsList({ group }) {
 
   const [search, setSearch] = useState("");
 
+  const [statusFilter, setStatusFilter] = useState("all");
   const filteredStudents = (students.data || []).filter(
     (student) =>
+      (statusFilter === "all" || (statusFilter === "active" ? student.active : !student.active)) &&
       `${student.name} ${student.email}`
         .toLowerCase()
         .includes(search.trim().toLowerCase())
@@ -181,6 +212,9 @@ function GroupStudentsList({ group }) {
               onChange={(e) => setSearch(e.target.value)}
             />
 
+            <Field label="Estado de inscripción" as="select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="all">Todos</option><option value="active">Activos</option><option value="withdrawn">Bajas</option>
+            </Field>
             <div
               style={{
                 maxHeight: 250,
@@ -211,6 +245,13 @@ function GroupStudentsList({ group }) {
                   >
                     {student.email}
                   </p>
+                  <p className="work-help">{student.active ? "Activo" : "Baja"}{!student.active && student.withdrawal_reason ? ` · ${student.withdrawal_reason}` : ""}</p>
+                  {group.active && <div className="work-actions">
+                    {student.active ? <>
+                      <button type="button" className="button button-secondary" disabled={mutation.busy} onClick={() => onManage(student, "baja")}>Dar de baja</button>
+                      <button type="button" className="button button-secondary" disabled={mutation.busy} onClick={() => onManage(student, "transferir")}>Transferir</button>
+                    </> : <button type="button" className="button button-secondary" disabled={mutation.busy} onClick={() => onManage(student, "reactivar")}>Reactivar</button>}
+                  </div>}
                 </article>
               ))}
 
@@ -276,10 +317,40 @@ export function AcademicGroups() {
   const people = useAsync(() => api(`${BASE}/personas`), []);
   const mutation = useMutation();
   const [dialog, setDialog] = useState(false);
+  const [groupSearch, setGroupSearch] = useState("");
+  const [groupStatus, setGroupStatus] = useState("active");
+  const [groupAction, setGroupAction] = useState(null);
+  const [studentAction, setStudentAction] = useState(null);
+  const visibleGroups = (groups.data || []).filter(g =>
+    (groupStatus === "all" || (groupStatus === "active" ? g.active : !g.active)) &&
+    `${g.name} ${g.career} ${g.academic_term}`.toLocaleLowerCase("es").includes(groupSearch.trim().toLocaleLowerCase("es")));
+  async function applyGroupAction(e) {
+    e.preventDefault();
+    const { group, action } = groupAction;
+    const saved = await mutation.run(async () => {
+      await api(`${BASE}/grupos/${group.id}/${action}`, { method: "POST" });
+      await groups.refresh();
+    }, action === "promover" ? "Grupo promovido correctamente." : "Grupo archivado correctamente.");
+    if (saved) setGroupAction(null);
+  }
+  async function applyStudentAction(e) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const { student, action } = studentAction;
+    const body = action === "reactivar" ? undefined : action === "baja" ? { reason: form.get("reason") } : { reason: form.get("reason"), target_group_id: Number(form.get("target_group_id")) };
+    const saved = await mutation.run(async () => {
+      await api(`${BASE}/grupos/${selectedGroup.id}/estudiantes/${student.id}/${action}`, { method: "POST", ...(body ? { body } : {}) });
+      await groups.refresh();
+      setEnrollmentRefresh(v => v + 1);
+    }, "Inscripción actualizada correctamente.");
+    if (saved) setStudentAction(null);
+  }
   const [groupTerm, setGroupTerm] = useState("");
   const [groupLetter, setGroupLetter] = useState("");
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [subjectGroup, setSubjectGroup] = useState(null);
+  const [editingSubject, setEditingSubject] = useState(null);
+  const [subjectRefresh, setSubjectRefresh] = useState(0);
   const [generationGroup, setGenerationGroup] = useState(null);
   const [studentSearch, setStudentSearch] = useState("");
   const [careerFilter, setCareerFilter] = useState("");
@@ -345,21 +416,64 @@ export function AcademicGroups() {
     }, "Estudiante inscrito correctamente.");
     if (saved) {
       setEnrollmentRefresh((value) => value + 1);
+      await groups.refresh();
       formElement.reset();
     }
   }
 
-  async function assignSubject(e) {
-    e.preventDefault();
-    if (!subjectGroup) return;
-    const form = new FormData(e.currentTarget);
-    const saved = await mutation.run(async () => {
-      await api(`${BASE}/grupos/${subjectGroup.id}/materias`, {
-        method: "POST", body: { teacher_id: form.get("teacher_id"), subject: form.get("subject") },
-      });
-    }, "Materia y docente asignados correctamente.");
-    if (saved) setSubjectGroup(null);
+async function assignSubject(e) {
+  e.preventDefault();
+
+  if (!subjectGroup) return;
+
+  const formElement = e.currentTarget;
+  const form = new FormData(formElement);
+
+  const url = editingSubject
+    ? `${BASE}/grupos/${subjectGroup.id}/materias/${editingSubject.id}`
+    : `${BASE}/grupos/${subjectGroup.id}/materias`;
+
+  const saved = await mutation.run(async () => {
+    await api(url, {
+      method: editingSubject ? "PUT" : "POST",
+      body: {
+        teacher_id: form.get("teacher_id"),
+        subject: form.get("subject"),
+      },
+    });
+  }, editingSubject
+    ? "Asignación actualizada correctamente."
+    : "Materia y docente asignados correctamente.");
+
+  if (saved) {
+    setEditingSubject(null);
+    setSubjectRefresh((value) => value + 1);
+    formElement.reset();
   }
+}
+
+async function removeSubject(item) {
+  if (!subjectGroup || mutation.busy) return;
+
+  const confirmed = window.confirm(
+    `¿Deseas quitar la materia "${item.subject}" ` +
+    `asignada a ${item.teacher_name}?`
+  );
+
+  if (!confirmed) return;
+
+  const saved = await mutation.run(async () => {
+    await api(
+      `${BASE}/grupos/${subjectGroup.id}/materias/${item.id}`,
+      { method: "DELETE" }
+    );
+  }, "Asignación eliminada correctamente.");
+
+  if (saved) {
+    setEditingSubject(null);
+    setSubjectRefresh((value) => value + 1);
+  }
+}
 
   async function previewExcel(e) {
     e.preventDefault();
@@ -395,6 +509,7 @@ export function AcademicGroups() {
       setExcelResult(result);
       setExcelPreview(null);
       setEnrollmentRefresh((value) => value + 1);
+      await groups.refresh();
     } catch (error) {
       setExcelError(error.message || "No se pudo confirmar la importación.");
     } finally {
@@ -423,10 +538,17 @@ export function AcademicGroups() {
       >
         Administra los grupos académicos utilizados para organizar las evaluaciones docentes.
       </Heading>
-      {!dialog && !selectedGroup && !subjectGroup && !generationGroup && <MutationState state={mutation} />}
+      {!dialog && !selectedGroup && !subjectGroup && !generationGroup && !groupAction && <MutationState state={mutation} />}
       <LoadState state={groups} empty="Todavía no hay grupos académicos registrados">
+        <div className="work-toolbar">
+          <Field label="Buscar grupo" value={groupSearch} onChange={e => setGroupSearch(e.target.value)} placeholder="Grupo, carrera o periodo" />
+          <Field label="Estado del grupo" as="select" value={groupStatus} onChange={e => setGroupStatus(e.target.value)}>
+            <option value="active">Activos</option><option value="archived">Archivados</option><option value="all">Todos</option>
+          </Field>
+        </div>
         <div className="work-records">
-          {groups.data?.map((group) => (
+          {!visibleGroups.length && <p className="work-help">No hay grupos que coincidan con los filtros.</p>}
+          {visibleGroups.map((group) => (
             <article className="work-record" key={group.id}>
               <div>
                 <span className="record-code">Grupo {group.id}</span>
@@ -434,21 +556,31 @@ export function AcademicGroups() {
                 <dl className="work-meta">
                   <div><dt>Carrera</dt><dd>{group.career}</dd></div>
                   <div><dt>Período académico</dt><dd>{group.academic_term}</dd></div>
+                  <div><dt>Estado</dt><dd>{group.active ? "Activo" : "Archivado"}</dd></div>
+                  <div><dt>Inscripciones activas</dt><dd>{group.active_students ?? 0}</dd></div>
+                  <div><dt>Bajas</dt><dd>{group.withdrawn_students ?? 0}</dd></div>
+                  {group.previous_group_id && <div><dt>Grupo anterior</dt><dd>#{group.previous_group_id}</dd></div>}
                 </dl>
               </div>
               <div className="work-actions">
-                <button type="button" className="button button-secondary" onClick={() => openGroup(group)}>Administrar estudiantes</button>
-                <button type="button" className="button button-secondary" onClick={() => { mutation.clear(); setSubjectGroup(group); }}>Asignar materia y docente</button>
-                <button type="button" className="button button-primary" onClick={() => { mutation.clear(); setGenerationGroup(group); }}>Generar evaluaciones</button>
+                <button type="button" className="button button-secondary" onClick={() => openGroup(group)}>{group.active ? "Administrar estudiantes" : "Consultar estudiantes"}</button>
+                <button type="button" className="button button-secondary" onClick={() => { mutation.clear();setEditingSubject(null);setSubjectGroup(group); }}>{group.active ? "Asignar materia y docente" : "Consultar materias"}</button>
+                {group.active && <>
+                  <button type="button" className="button button-primary" onClick={() => { mutation.clear(); setGenerationGroup(group); }}>Generar evaluaciones</button>
+                  <button type="button" className="button button-secondary" onClick={() => { mutation.clear(); setGroupAction({group, action: "promover"}); }}>Promover grupo</button>
+                  <button type="button" className="button button-secondary" onClick={() => { mutation.clear(); setGroupAction({group, action: "archivar"}); }}>Archivar grupo</button>
+                </>}
               </div>
             </article>
           ))}
         </div>
       </LoadState>
 
-      {selectedGroup && (
+      {selectedGroup && !studentAction && (
         <Modal title={`Administrar estudiantes en ${selectedGroup.name}`} onClose={() => { if (!mutation.busy && !excelBusy) setSelectedGroup(null); }}>
-          <GroupStudentsList key={`${selectedGroup.id}-${enrollmentRefresh}`} group={selectedGroup} />
+          <GroupStudentsList key={`${selectedGroup.id}-${enrollmentRefresh}`} group={selectedGroup} mutation={mutation} onManage={(student, action) => { mutation.clear(); setStudentAction({student, action}); }} />
+          {!selectedGroup.active && <p className="work-note">Grupo archivado. Solo consulta histórica.</p>}
+          {selectedGroup.active && <>
           <div className="work-actions" style={{ marginBottom: 16, marginTop: 12 }}>
             <button type="button" className={`button ${enrollmentMode === "individual" ? "button-primary" : "button-secondary"}`} disabled={excelBusy} onClick={() => setEnrollmentMode("individual")}>Inscripción individual</button>
             <button type="button" className={`button ${enrollmentMode === "excel" ? "button-primary" : "button-secondary"}`} disabled={excelBusy} onClick={() => setEnrollmentMode("excel")}>Importar Excel</button>
@@ -530,31 +662,72 @@ export function AcademicGroups() {
               </div>
             </form>
           )}
+          </>}
         </Modal>
       )}
 
       {subjectGroup && (
         <Modal title={`Asignar materia y docente a ${subjectGroup.name}`} onClose={() => { if (!mutation.busy) setSubjectGroup(null); }}>
-          <GroupSubjectsList group={subjectGroup} />
-          <LoadState state={people} empty="No hay cuentas disponibles">
-            <form onSubmit={assignSubject}>
-              <MutationState state={mutation} />
-              <Field name="teacher_id" label="Docente" as="select" required defaultValue="">
-                <option value="" disabled>Selecciona un docente</option>
+
+          <GroupSubjectsList
+            group={subjectGroup}
+            refreshKey={subjectRefresh}
+            busy={mutation.busy}onEdit={(item) => {mutation.clear();setEditingSubject(item);}} onRemove={removeSubject}
+          />
+          {subjectGroup.active && <LoadState state={people} empty="No hay cuentas disponibles">
+          <form
+            key={`${editingSubject?.id ?? "new"}-${subjectRefresh}`}
+            onSubmit={assignSubject}
+          >              <MutationState state={mutation} />
+          <Field
+            name="teacher_id"
+            label="Docente"
+            as="select"
+            required
+            defaultValue={editingSubject?.teacher_id ?? ""}
+          >                <option value="" disabled>Selecciona un docente</option>
                 {people.data?.filter((person) => person.role === "docente").map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name} · {teacher.email}</option>)}
               </Field>
-              <Field name="subject" label="Asignatura" required minLength={3} maxLength={150} />
+              <Field
+                name="subject"
+                label="Asignatura"
+                required
+                minLength={3}
+                maxLength={150}
+                defaultValue={editingSubject?.subject ?? ""}
+              />
               <div className="work-actions">
-                <BusyButton type="submit" className="button button-primary" busy={mutation.busy}>Guardar asignación</BusyButton>
+                <BusyButton type="submit" className="button button-primary" busy={mutation.busy}>
+  {editingSubject ? "Guardar cambios" : "Guardar asignación"}
+</BusyButton>
                 <button type="button" className="button button-secondary" disabled={mutation.busy} onClick={() => setSubjectGroup(null)}>Cancelar</button>
               </div>
             </form>
-          </LoadState>
+          </LoadState>}
         </Modal>
       )}
 
       {generationGroup && <GenerateEvaluationsModal key={generationGroup.id} group={generationGroup} mutation={mutation} onClose={() => setGenerationGroup(null)} />}
 
+      {groupAction && <Modal title={groupAction.action === "promover" ? "Promover grupo" : "Archivar grupo"} onClose={() => { if (!mutation.busy) setGroupAction(null); }}>
+        <form onSubmit={applyGroupAction}>
+          <MutationState state={mutation} />
+          <h3>{groupAction.group.name} · {groupAction.group.career}</h3>
+          <p>{groupAction.group.academic_term}</p>
+          <p className="work-note">{groupAction.action === "promover" ? `Se creará el siguiente cuatrimestre con ${groupAction.group.active_students ?? 0} inscripciones activas (sujeto a validación). El grupo anterior quedará archivado. Las materias deberán asignarse nuevamente.` : "El grupo quedará disponible únicamente para consulta histórica. No se eliminarán sus inscripciones ni evaluaciones."}</p>
+          <div className="work-actions"><BusyButton type="submit" className="button button-primary" busy={mutation.busy}>Confirmar {groupAction.action === "promover" ? "promoción" : "archivo"}</BusyButton><button type="button" className="button button-secondary" disabled={mutation.busy} onClick={() => setGroupAction(null)}>Cancelar</button></div>
+        </form>
+      </Modal>}
+      {studentAction && selectedGroup && <Modal title={studentAction.action === "baja" ? "Dar de baja" : studentAction.action === "reactivar" ? "Reactivar inscripción" : "Transferir estudiante"} onClose={() => { if (!mutation.busy) setStudentAction(null); }}>
+        <form onSubmit={applyStudentAction}>
+          <MutationState state={mutation} />
+          <h3>{studentAction.student.name}</h3><p className="work-help">Grupo actual: {selectedGroup.name} · {selectedGroup.academic_term}</p>
+          {studentAction.action === "transferir" && <Field name="target_group_id" label="Grupo de destino" as="select" required defaultValue=""><option value="" disabled>Selecciona otro grupo</option>{(groups.data || []).filter(g => g.active && g.id !== selectedGroup.id && g.academic_term === selectedGroup.academic_term).map(g => <option key={g.id} value={g.id}>{g.name} · {g.career}</option>)}</Field>}
+          {studentAction.action !== "reactivar" && <Field name="reason" label="Motivo" as="textarea" required minLength={3} maxLength={500} rows={3} />}
+          <p className="work-note">No se elimina la cuenta ni se cancelan las evaluaciones previamente asignadas. El cambio se aplica a futuras generaciones de evaluaciones.</p>
+          <div className="work-actions"><BusyButton type="submit" className="button button-primary" busy={mutation.busy}>Confirmar</BusyButton><button type="button" className="button button-secondary" disabled={mutation.busy} onClick={() => setStudentAction(null)}>Cancelar</button></div>
+        </form>
+      </Modal>}
       {dialog && (
     <Modal
   title="Registrar grupo académico"
@@ -622,7 +795,7 @@ export function AcademicGroups() {
     >
       <option value="" disabled>Selecciona un período académico</option>
 
-      {[2026, 2027, 2028].flatMap((year) =>
+      {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 1 + i).flatMap((year) =>
         [
           `Enero - Abril ${year}`,
           `Mayo - Agosto ${year}`,

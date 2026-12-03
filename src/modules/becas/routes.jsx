@@ -55,6 +55,6 @@ export const scholarshipRoutes = (
       path="renovacion"
       element={allowed(["estudiante", ...REVIEW], <Renewals />)}
     />
-    <Route path="dashboard" element={allowed(["administrador", "auditor", "escolares"], <Activity />)} />
+    <Route path="dashboard" element={allowed(["administrador", "auditor", "escolares", "evaluador"], <Activity />)} />
   </Route>
 );
