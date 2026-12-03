@@ -19,7 +19,7 @@ const helpTopics = {
     questions: [
       [
         "¿Cómo obtengo una cuenta?",
-        "Consulta los canales oficiales de la universidad para que el responsable habilite tu cuenta y su rol. Google no crea cuentas ni asigna permisos automáticamente.",
+        "Usa Continuar con Google con un correo .edu.mx verificado. Completa la solicitud de acceso; Administración revisa tus datos y asigna el rol. Las cuentas de prueba siguen disponibles en desarrollo.",
       ],
       [
         "¿Puedo entrar con mi teléfono?",
@@ -27,7 +27,7 @@ const helpTopics = {
       ],
       [
         "¿Cómo activo Google?",
-        "El acceso Google Workspace debe estar configurado por la institución. Cuando esté habilitado, usa una cuenta @utdeoriental.edu.mx autorizada en el portal.",
+        "El responsable del portal debe configurar el cliente OAuth de Google. Se admiten dominios .edu.mx verificados y correos excepcionales autorizados de forma explícita.",
       ],
     ],
   },

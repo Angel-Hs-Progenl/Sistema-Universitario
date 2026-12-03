@@ -13,9 +13,9 @@ const RENEWAL_STATUS_BADGE = {
 export default function Renovaciones() {
   const { user } = useAuth();
   const [selectedOriginalApp, setSelectedOriginalApp] = useState("");
-  const [currentGpa, setCurrentGpa] = useState("9.2");
-  const [academicTerm, setAcademicTerm] = useState("5to Cuatrimestre");
-  const [notes, setNotes] = useState("Mantuve regularidad académica y promedio superior a 9.0.");
+  const [currentGpa, setCurrentGpa] = useState("");
+  const [academicTerm, setAcademicTerm] = useState("");
+  const [notes, setNotes] = useState("");
   const [confirmed, setConfirmed] = useState(false);
 
   const [saving, setSaving] = useState(false);

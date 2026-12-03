@@ -72,11 +72,7 @@ export const TRANSITIONS = {
 export const EDITABLE = ["borrador", "incompleta", "rechazada"];
 export function canReview(role, kind) {
   const doc = DOCUMENTS.find((d) => d.id === kind);
-  return (
-    !!doc &&
-    (role === doc.area ||
-      (role === "administrador" && doc.area === "escolares"))
-  );
+  return !!doc && role === doc.area;
 }
 export function readiness(app, docs) {
   return DOCUMENTS.filter(

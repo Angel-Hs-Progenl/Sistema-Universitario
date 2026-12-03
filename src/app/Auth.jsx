@@ -61,7 +61,9 @@ export function Protected({ children }) {
         </div>
       </div>
     );
-  return user ? (
+  return user?.access_status && user.access_status !== "approved" ? (
+    <Navigate to="/solicitar-acceso" replace />
+  ) : user ? (
     children
   ) : (
     <Navigate to="/acceso" state={{ from: location.pathname }} replace />

@@ -21,7 +21,7 @@ from google.auth import jwt, crypt
 from app.main import app
 from app.core import google_oauth, auth
 from app.core.database import SessionLocal
-from app.core.identity import normalize_phone
+from app.core.identity import normalize_phone, validate_google_claims
 from app.core.models import User, OAuthAttempt, AccountEvent
 from app.core.security import digest
 from conftest import PASSWORD, PROFILE
@@ -184,10 +184,8 @@ def start_google(client, next_path="/titulacion/documentos"):
         k: v[0]
         for k, v in parse_qs(urlparse(response.headers["location"]).query).items()
     }
-    assert (
-        query["hd"] == "utdeoriental.edu.mx"
-        and query["code_challenge_method"] == "S256"
-    )
+    assert "hd" not in query
+    assert query["code_challenge_method"] == "S256"
     with SessionLocal() as db:
         attempt = db.get(OAuthAttempt, digest(query["state"]))
         assert (
@@ -315,8 +313,8 @@ def test_google_preprovisioned_role_preserved_and_state_one_use(
         )
 
 
-def test_google_does_not_auto_create_or_rebind_existing_identity(
-    google_settings, monkeypatch, password_hash
+def test_google_creates_pending_account_without_role_and_never_rebinds_identity(
+    google_settings, monkeypatch
 ):
     with TestClient(app) as client:
         query = start_google(client)
@@ -324,23 +322,14 @@ def test_google_does_not_auto_create_or_rebind_existing_identity(
             google_oauth, "exchange_and_verify", lambda *args: claims(query)
         )
         params = {"state": query["state"], "code": "test-code"}
-        assert (
-            client.get(
-                "/api/v1/auth/google/callback", params=params, follow_redirects=False
-            )
-            .headers["location"]
-            .endswith("oauth_error=denied")
-        )
+        assert client.get(
+            "/api/v1/auth/google/callback", params=params, follow_redirects=False
+        ).headers["location"].endswith("/solicitar-acceso")
         with SessionLocal() as db:
-            db.add(
-                User(
-                    email=claims(query)["email"],
-                    name="Cuenta ficticia",
-                    role="estudiante",
-                    password=password_hash,
-                    google_sub="other-test-sub",
-                )
-            )
+            pending = db.scalar(select(User).where(User.email == claims(query)["email"]))
+            assert pending.role is None
+            assert pending.access_status == "pending"
+            pending.google_sub = "other-test-sub"
             db.commit()
         query = start_google(client)
         params["state"] = query["state"]
@@ -351,6 +340,155 @@ def test_google_does_not_auto_create_or_rebind_existing_identity(
             .headers["location"]
             .endswith("oauth_error=denied")
         )
+
+
+def test_google_edu_mx_and_explicit_email_exceptions(monkeypatch):
+    nonce = "prueba-local"
+    base = {"email_verified": True, "sub": "sub-ficticio", "nonce": nonce}
+    assert validate_google_claims(
+        {**base, "email": "persona@otra.edu.mx", "hd": "otra.edu.mx"}, nonce
+    )[0] == "persona@otra.edu.mx"
+    with pytest.raises(Exception):
+        validate_google_claims(
+            {**base, "email": "persona@otra.edu.mx", "hd": "otra.edu.mx.falso"}, nonce
+        )
+    with pytest.raises(Exception):
+        validate_google_claims(
+            {**base, "email": "excepcion@example.org"}, nonce
+        )
+    monkeypatch.setenv("GOOGLE_EXCEPTION_EMAILS", "excepcion@example.org")
+    assert validate_google_claims(
+        {**base, "email": "excepcion@example.org"}, nonce
+    )[0] == "excepcion@example.org"
+    with pytest.raises(Exception):
+        validate_google_claims(
+            {**base, "email": "otra@example.org"}, nonce
+        )
+
+
+def test_google_request_admin_approval_and_role_revocation(
+    google_settings, monkeypatch, clients
+):
+    with TestClient(app) as applicant:
+        query = start_google(applicant)
+        monkeypatch.setattr(
+            google_oauth,
+            "exchange_and_verify",
+            lambda *args: {**claims(query), "name": "Persona Ficticia"},
+        )
+        response = applicant.get(
+            "/api/v1/auth/google/callback",
+            params={"state": query["state"], "code": "test-code"},
+            follow_redirects=False,
+        )
+        assert response.headers["location"].endswith("/solicitar-acceso")
+        me = applicant.get("/api/v1/auth/me").json()
+        assert me["user"]["role"] is None
+        assert me["user"]["access_status"] == "pending"
+        applicant.headers["X-CSRF-Token"] = me["csrf"]
+        assert applicant.get("/api/v1/titulacion/applications").status_code == 403
+        assert applicant.get("/api/v1/admin/users").status_code == 403
+        assert clients["escolares"].get("/api/v1/admin/users").status_code == 403
+
+        request = applicant.put(
+            "/api/v1/auth/access-request",
+            json={
+                "full_name": "Persona de Prueba",
+                "requested_role": "estudiante",
+                "affiliation": "Carrera ficticia",
+                "identifier": "MATRICULA-PRUEBA",
+                "reason": "Solicito acceso para las actividades de prueba.",
+                "version": 1,
+            },
+        )
+        assert request.status_code == 200, request.text
+        assert request.json()["role"] is None
+        admin = clients["administrador"]
+        listed = admin.get("/api/v1/admin/users").json()["items"]
+        entry = next(item for item in listed if item["email"] == claims(query)["email"])
+        detail = admin.get(f"/api/v1/admin/users/{entry['id']}").json()
+        assert detail["identifier"] == "MATRICULA-PRUEBA"
+        assert detail["google_verified_at"]
+        assert admin.post(
+            f"/api/v1/admin/users/{entry['id']}/decision",
+            json={"decision": "approved", "role": "estudiante", "note": "Identidad cotejada.", "version": 1},
+        ).status_code == 409
+        approved = admin.post(
+            f"/api/v1/admin/users/{entry['id']}/decision",
+            json={"decision": "approved", "role": "estudiante", "note": "Identidad cotejada.", "version": detail["version"]},
+        )
+        assert approved.status_code == 200, approved.text
+        assert applicant.get("/api/v1/auth/me").status_code == 401
+
+        query = start_google(applicant)
+        response = applicant.get(
+            "/api/v1/auth/google/callback",
+            params={"state": query["state"], "code": "test-code"},
+            follow_redirects=False,
+        )
+        assert response.headers["location"].endswith("/titulacion/documentos")
+        assert applicant.get("/api/v1/auth/me").json()["user"]["role"] == "estudiante"
+        changed = admin.post(
+            f"/api/v1/admin/users/{entry['id']}/role",
+            json={"role": "docente", "note": "Cambio de función autorizado.", "version": approved.json()["version"]},
+        )
+        assert changed.status_code == 200, changed.text
+        assert applicant.get("/api/v1/auth/me").status_code == 401
+
+
+def test_rejected_google_request_can_be_corrected_without_self_assigning_role(
+    google_settings, monkeypatch, clients
+):
+    admin = clients["administrador"]
+    own = admin.get("/api/v1/auth/me").json()["user"]
+    assert admin.post(
+        f"/api/v1/admin/users/{own['id']}/role",
+        json={"role": "estudiante", "note": "Cambio no permitido.", "version": 1},
+    ).status_code == 403
+
+    with TestClient(app) as applicant:
+        query = start_google(applicant)
+        monkeypatch.setattr(google_oauth, "exchange_and_verify", lambda *args: claims(query))
+        applicant.get(
+            "/api/v1/auth/google/callback",
+            params={"state": query["state"], "code": "test-code"},
+            follow_redirects=False,
+        )
+        me = applicant.get("/api/v1/auth/me").json()
+        applicant.headers["X-CSRF-Token"] = me["csrf"]
+        body = {
+            "full_name": "Persona de Prueba",
+            "requested_role": "administrador",
+            "affiliation": "Área ficticia",
+            "identifier": "ID-PRUEBA",
+            "version": 1,
+        }
+        request = applicant.put("/api/v1/auth/access-request", json=body).json()
+        assert request["role"] is None
+        rejected = admin.post(
+            f"/api/v1/admin/users/{request['id']}/decision",
+            json={"decision": "rejected", "note": "Comprueba tu identificador.", "version": request["version"]},
+        )
+        assert rejected.status_code == 200, rejected.text
+        assert rejected.json()["role"] is None
+        assert applicant.get("/api/v1/auth/me").status_code == 401
+
+        query = start_google(applicant)
+        applicant.get(
+            "/api/v1/auth/google/callback",
+            params={"state": query["state"], "code": "test-code"},
+            follow_redirects=False,
+        )
+        me = applicant.get("/api/v1/auth/me").json()
+        applicant.headers["X-CSRF-Token"] = me["csrf"]
+        assert applicant.get("/api/v1/auth/access-request").json()["review_note"] == "Comprueba tu identificador."
+        corrected = applicant.put(
+            "/api/v1/auth/access-request",
+            json={**body, "identifier": "ID-CORREGIDO", "version": rejected.json()["version"]},
+        )
+        assert corrected.status_code == 200, corrected.text
+        assert corrected.json()["status"] == "pending"
+        assert corrected.json()["review_note"] == ""
 
 
 @pytest.fixture(scope="module")

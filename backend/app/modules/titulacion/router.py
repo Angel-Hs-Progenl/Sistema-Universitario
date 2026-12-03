@@ -347,7 +347,7 @@ def transition(
         if body.status not in ["enviada", "cancelado"] or app.status not in EDITABLE:
             raise HTTPException(403, "Esta acción corresponde a Servicios Escolares.")
     else:
-        require_role(user, "escolares", "administrador")
+        require_role(user, "escolares")
         if body.status == "enviada":
             raise HTTPException(403, "Solo el estudiante puede enviar su solicitud.")
     docs = docs_for(db, id)

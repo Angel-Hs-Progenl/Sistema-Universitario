@@ -18,6 +18,8 @@ export default function BecasLayout() {
     links = [
       ["/becas", "Catálogo"],
       ["/becas/admin-convocatorias", "Convocatorias y reglas"],
+      ["/becas/dictamen", "Dictaminación"],
+      ["/becas/renovacion", "Renovaciones"],
       ["/becas/dashboard", "Padrón y estadísticas"],
     ];
   } else if (role === "evaluador") {

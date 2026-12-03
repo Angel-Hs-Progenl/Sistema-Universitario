@@ -32,7 +32,7 @@ export default function Login() {
     cancelled: "Se canceló el acceso con Google. Puedes volver a intentarlo.",
     unavailable: "Google está pendiente de configuración institucional.",
     denied:
-      "No se pudo autorizar esa cuenta. Usa Google Workspace de la universidad y una cuenta habilitada en el portal.",
+      "No se pudo verificar esa cuenta. Usa un correo .edu.mx de Google Workspace o una excepción autorizada.",
   };
   async function submit(e) {
     e.preventDefault();
@@ -48,7 +48,17 @@ export default function Login() {
       setBusy(false);
     }
   }
-  if (user) return <Navigate to={location.state?.from || "/"} replace />;
+  if (user)
+    return (
+      <Navigate
+        to={
+          user.access_status === "approved"
+            ? location.state?.from || "/"
+            : "/solicitar-acceso"
+        }
+        replace
+      />
+    );
   return (
     <div className="container auth-layout auth-conversational">
       <aside className="auth-story">
@@ -110,7 +120,9 @@ export default function Login() {
             {options.loading ? "Consultando acceso…" : "Continuar con Google"}
           </button>
         )}
-        <p className="auth-domain">Solo cuentas @utdeoriental.edu.mx</p>
+        <p className="auth-domain">
+          Google: cuentas verificadas .edu.mx y excepciones autorizadas
+        </p>
         {!options.loading && !options.data?.google_enabled && (
           <p className="auth-availability">
             {options.error

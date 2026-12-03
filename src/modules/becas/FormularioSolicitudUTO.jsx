@@ -33,18 +33,18 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
   const [paterno, setPaterno] = useState(nameParts[1] || "");
   const [materno, setMaterno] = useState(nameParts.slice(2).join(" ") || "");
   const [nombres, setNombres] = useState(nameParts[0] || "");
-  const [gender, setGender] = useState("Mujer");
-  const [studyLevel, setStudyLevel] = useState("Técnico Superior Universitario");
-  const [major, setMajor] = useState(user?.profile?.carrera || CARRERAS_UTO[0]);
-  const [matricula, setMatricula] = useState(user?.profile?.matricula || user?.email?.split("@")[0]?.toUpperCase() || "");
+  const [gender, setGender] = useState("");
+  const [studyLevel, setStudyLevel] = useState("");
+  const [major, setMajor] = useState(user?.profile?.carrera || "");
+  const [matricula, setMatricula] = useState(user?.profile?.matricula || "");
   const [curp, setCurp] = useState(user?.profile?.curp || "");
   const [phone, setPhone] = useState(user?.profile?.telefono || "");
   const [gpa, setGpa] = useState("");
-  const [academicTerm, setAcademicTerm] = useState(CUATRIMESTRES_DEFAULT[0]);
+  const [academicTerm, setAcademicTerm] = useState("");
 
   // B. Sistema y Bifurcación
   const isAlimenticia = call.modalidad === "alimenticia";
-  const [studySystem, setStudySystem] = useState("presencial");
+  const [studySystem, setStudySystem] = useState("");
 
   // Documentos base y específicos (Archivos File)
   const [fileNoAdeudo, setFileNoAdeudo] = useState(null);
@@ -59,72 +59,72 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
   const [fileConstanciaRH, setFileConstanciaRH] = useState(null);
 
   // Estudio Socioeconómico Completo
-  const [edad, setEdad] = useState("20");
-  const [estadoCivil, setEstadoCivil] = useState("Soltero(a)");
-  const [hasDiscapacidad, setHasDiscapacidad] = useState("No");
+  const [edad, setEdad] = useState("");
+  const [estadoCivil, setEstadoCivil] = useState("");
+  const [hasDiscapacidad, setHasDiscapacidad] = useState("");
   const [tipoDiscapacidad, setTipoDiscapacidad] = useState("");
-  const [hasIndigena, setHasIndigena] = useState("No");
+  const [hasIndigena, setHasIndigena] = useState("");
   const [grupoIndigena, setGrupoIndigena] = useState("");
   const [lenguaIndigena, setLenguaIndigena] = useState("");
 
   const [domicilioCalle, setDomicilioCalle] = useState("");
   const [domicilioColonia, setDomicilioColonia] = useState("");
-  const [domicilioMunicipio, setDomicilioMunicipio] = useState("Oriental");
-  const [domicilioEstado, setDomicilioEstado] = useState("Puebla");
-  const [domicilioCP, setDomicilioCP] = useState("75020");
+  const [domicilioMunicipio, setDomicilioMunicipio] = useState("");
+  const [domicilioEstado, setDomicilioEstado] = useState("");
+  const [domicilioCP, setDomicilioCP] = useState("");
   const [domicilioReferencia, setDomicilioReferencia] = useState("");
 
   // Padres / Tutores
   const [padreNombre, setPadreNombre] = useState("");
-  const [padreVive, setPadreVive] = useState("Sí");
-  const [padreEstudios, setPadreEstudios] = useState("Secundaria");
+  const [padreVive, setPadreVive] = useState("");
+  const [padreEstudios, setPadreEstudios] = useState("");
   const [madreNombre, setMadreNombre] = useState("");
-  const [madreVive, setMadreVive] = useState("Sí");
-  const [madreEstudios, setMadreEstudios] = useState("Secundaria");
+  const [madreVive, setMadreVive] = useState("");
+  const [madreEstudios, setMadreEstudios] = useState("");
 
   // Datos Socioeconómicos / Anexo 1
-  const [dependeDe, setDependeDe] = useState("Padres");
-  const [dependeParentesco, setDependeParentesco] = useState("Padre / Madre");
-  const [dependeOcupacion, setDependeOcupacion] = useState("Empleado(a)");
-  const [ingresoMensual, setIngresoMensual] = useState("4500");
-  const [numDependientes, setNumDependientes] = useState("4");
-  const [tipoVivienda, setTipoVivienda] = useState("Propia");
-  const [techoMaterial, setTechoMaterial] = useState("Concreto / Losa");
-  const [pisoMaterial, setPisoMaterial] = useState("Cemento firme / Mosaico");
-  const [cuartosDormir, setCuartosDormir] = useState("2");
-  const [combustibleCocinar, setCombustibleCocinar] = useState("Gas LP");
-  const [bienesHogar, setBienesHogar] = useState(["Refrigerador", "Estufa", "Internet"]);
-  const [serviciosCasa, setServiciosCasa] = useState(["Agua potable", "Luz eléctrica", "Drenaje"]);
-  const [rubrosGastos, setRubrosGastos] = useState(["Alimentación", "Luz", "Gas", "Transporte"]);
-  const [totalGastos, setTotalGastos] = useState("4200");
-  const [enfermedadesFamilia, setEnfermedadesFamilia] = useState("Ninguna");
+  const [dependeDe, setDependeDe] = useState("");
+  const [dependeParentesco, setDependeParentesco] = useState("");
+  const [dependeOcupacion, setDependeOcupacion] = useState("");
+  const [ingresoMensual, setIngresoMensual] = useState("");
+  const [numDependientes, setNumDependientes] = useState("");
+  const [tipoVivienda, setTipoVivienda] = useState("");
+  const [techoMaterial, setTechoMaterial] = useState("");
+  const [pisoMaterial, setPisoMaterial] = useState("");
+  const [cuartosDormir, setCuartosDormir] = useState("");
+  const [combustibleCocinar, setCombustibleCocinar] = useState("");
+  const [bienesHogar, setBienesHogar] = useState([]);
+  const [serviciosCasa, setServiciosCasa] = useState([]);
+  const [rubrosGastos, setRubrosGastos] = useState([]);
+  const [totalGastos, setTotalGastos] = useState("");
+  const [enfermedadesFamilia, setEnfermedadesFamilia] = useState("");
 
   // Empleo, Hijos, Becas externas
-  const [trabajaActualmente, setTrabajaActualmente] = useState("No");
+  const [trabajaActualmente, setTrabajaActualmente] = useState("");
   const [trabajoDetalles, setTrabajoDetalles] = useState("");
-  const [tieneHijos, setTieneHijos] = useState("No");
+  const [tieneHijos, setTieneHijos] = useState("");
   const [hijosDetalles, setHijosDetalles] = useState("");
-  const [tieneBecaExterna, setTieneBecaExterna] = useState("No");
+  const [tieneBecaExterna, setTieneBecaExterna] = useState("");
   const [becaExternaDetalles, setBecaExternaDetalles] = useState("");
 
   // Transporte
-  const [transporteRuta, setTransporteRuta] = useState("Ruta Oriental - Centro");
-  const [transporteDiario, setTransporteDiario] = useState("30");
-  const [transporteTiempoMin, setTransporteTiempoMin] = useState("35");
+  const [transporteRuta, setTransporteRuta] = useState("");
+  const [transporteDiario, setTransporteDiario] = useState("");
+  const [transporteTiempoMin, setTransporteTiempoMin] = useState("");
   const [transporteComentarios, setTransporteComentarios] = useState("");
 
   // C. 3 Secciones Finales Obligatorias
   const [aceptoReglamento, setAceptoReglamento] = useState(false);
   const [aceptoPrivacidad, setAceptoPrivacidad] = useState(false);
-  const [tratoDiscriminatorio, setTratoDiscriminatorio] = useState("No");
+  const [tratoDiscriminatorio, setTratoDiscriminatorio] = useState("");
   const [tratoDetalles, setTratoDetalles] = useState("");
 
   // Encuesta de Satisfacción (Escala 1 a 5)
-  const [satisfaccion1, setSatisfaccion1] = useState("5");
-  const [satisfaccion2, setSatisfaccion2] = useState("5");
-  const [satisfaccion3, setSatisfaccion3] = useState("5");
-  const [satisfaccion4, setSatisfaccion4] = useState("5");
-  const [satisfaccion5, setSatisfaccion5] = useState("5");
+  const [satisfaccion1, setSatisfaccion1] = useState("");
+  const [satisfaccion2, setSatisfaccion2] = useState("");
+  const [satisfaccion3, setSatisfaccion3] = useState("");
+  const [satisfaccion4, setSatisfaccion4] = useState("");
+  const [satisfaccion5, setSatisfaccion5] = useState("");
   const [satisfaccionComentarios, setSatisfaccionComentarios] = useState("");
 
   // Filtro de carreras habilitadas por la convocatoria si aplica
@@ -144,6 +144,12 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
     const numericGpa = Number(gpa);
     if (!numericGpa || numericGpa < 6.0 || numericGpa > 10.0) {
       return "Captura un promedio válido entre 6.00 y 10.00.";
+    }
+    if (!gender || !studyLevel || !activeCareers.includes(major) || !activeTerms.includes(academicTerm)) {
+      return "Selecciona sexo, nivel de estudios, carrera y cuatrimestre válidos.";
+    }
+    if (!isAlimenticia && !SISTEMAS_ESTUDIO.some((system) => system.id === studySystem)) {
+      return "Selecciona el sistema de estudios.";
     }
 
     if (call.modalidad === "academica" && numericGpa < 9.70) {
@@ -185,6 +191,24 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
       }
     }
 
+    if (showSocioeconomicSection) {
+      if (!edad || !estadoCivil || !hasDiscapacidad || !hasIndigena || !tipoVivienda) {
+        return "Completa las respuestas del estudio socioeconómico.";
+      }
+      if (hasDiscapacidad === "Sí" && (!tipoDiscapacidad.trim() || !fileDiscapacidad)) {
+        return "Describe y acredita la discapacidad declarada.";
+      }
+      if (hasIndigena === "Sí" && (!grupoIndigena.trim() || !fileIndigena)) {
+        return "Indica y acredita la comunidad declarada.";
+      }
+      if ([ingresoMensual, numDependientes, totalGastos, transporteDiario, transporteTiempoMin].some((value) => value === "")) {
+        return "Captura los ingresos, gastos, dependientes y datos de transporte.";
+      }
+    }
+    if (!tratoDiscriminatorio || [satisfaccion1, satisfaccion2, satisfaccion3, satisfaccion4, satisfaccion5].some((value) => value === "")) {
+      return "Responde la pregunta sobre trato y las cinco preguntas de la encuesta.";
+    }
+
     if (!aceptoReglamento) {
       return "Debes aceptar la protesta de decir verdad y la reglamentación institucional de la Universidad.";
     }
@@ -208,6 +232,8 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
     setError("");
 
     try {
+      const optionalNumber = (value) => value === "" ? null : Number(value);
+      const optionalBoolean = (value) => value === "" ? null : value === "Sí";
       // 1. Estructura de respuestas y estudio socioeconómico en custom_answers
       const customAnswers = {
         apellido_paterno: paterno,
@@ -223,11 +249,11 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
         edad: edad,
         estado_civil: estadoCivil,
         discapacidad: {
-          tiene: hasDiscapacidad === "Sí",
+          tiene: optionalBoolean(hasDiscapacidad),
           tipo: tipoDiscapacidad,
         },
         origen_indigena: {
-          pertenece: hasIndigena === "Sí",
+          pertenece: optionalBoolean(hasIndigena),
           grupo: grupoIndigena,
           lengua: lenguaIndigena,
         },
@@ -240,17 +266,17 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
           referencia: domicilioReferencia,
         },
         padres: {
-          padre: { nombre: padreNombre, vive: padreVive === "Sí", estudios: padreEstudios },
-          madre: { nombre: madreNombre, vive: madreVive === "Sí", estudios: madreEstudios },
+          padre: { nombre: padreNombre, vive: optionalBoolean(padreVive), estudios: padreEstudios },
+          madre: { nombre: madreNombre, vive: optionalBoolean(madreVive), estudios: madreEstudios },
         },
         anexo1: {
           depende_de: dependeDe,
           parentesco: dependeParentesco,
           ocupacion: dependeOcupacion,
-          ingreso_familiar_mensual: Number(ingresoMensual),
-          dependientes_conteo: Number(numDependientes),
-          gastos_familiares_mensuales: Number(totalGastos),
-          transporte_diario: Number(transporteDiario),
+          ingreso_familiar_mensual: optionalNumber(ingresoMensual),
+          dependientes_conteo: optionalNumber(numDependientes),
+          gastos_familiares_mensuales: optionalNumber(totalGastos),
+          transporte_diario: optionalNumber(transporteDiario),
         },
         vivienda: {
           tipo: tipoVivienda,
@@ -263,26 +289,26 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
           rubros_gastos: rubrosGastos,
           enfermedades: enfermedadesFamilia,
         },
-        empleo: { trabaja: trabajaActualmente === "Sí", detalles: trabajoDetalles },
-        hijos: { tiene: tieneHijos === "Sí", detalles: hijosDetalles },
-        beca_externa: { tiene: tieneBecaExterna === "Sí", detalles: becaExternaDetalles },
+        empleo: { trabaja: optionalBoolean(trabajaActualmente), detalles: trabajoDetalles },
+        hijos: { tiene: optionalBoolean(tieneHijos), detalles: hijosDetalles },
+        beca_externa: { tiene: optionalBoolean(tieneBecaExterna), detalles: becaExternaDetalles },
         transporte: {
           ruta: transporteRuta,
-          costo_diario: Number(transporteDiario),
-          tiempo_minutos: Number(transporteTiempoMin),
+          costo_diario: optionalNumber(transporteDiario),
+          tiempo_minutos: optionalNumber(transporteTiempoMin),
           comentarios: transporteComentarios,
         },
         declaraciones: {
           acepta_protesta_reglamento: aceptoReglamento,
           acepta_aviso_privacidad: aceptoPrivacidad,
-          trato_discriminatorio: { recibio: tratoDiscriminatorio === "Sí", detalles: tratoDetalles },
+          trato_discriminatorio: { recibio: optionalBoolean(tratoDiscriminatorio), detalles: tratoDetalles },
         },
         encuesta_satisfaccion: {
-          difusion_bases: Number(satisfaccion1),
-          proceso_registro: Number(satisfaccion2),
-          tiempos_atencion: Number(satisfaccion3),
-          trato_respetuoso: Number(satisfaccion4),
-          satisfaccion_general: Number(satisfaccion5),
+          difusion_bases: optionalNumber(satisfaccion1),
+          proceso_registro: optionalNumber(satisfaccion2),
+          tiempos_atencion: optionalNumber(satisfaccion3),
+          trato_respetuoso: optionalNumber(satisfaccion4),
+          satisfaccion_general: optionalNumber(satisfaccion5),
           comentarios: satisfaccionComentarios,
         },
       };
@@ -395,7 +421,8 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
             <Field label="Nombre(s) *" required value={nombres} onChange={(e) => setNombres(e.target.value)} />
             <div className="field">
               <label>Sexo *</label>
-              <select value={gender} onChange={(e) => setGender(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+              <select required value={gender} onChange={(e) => setGender(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+                <option value="" disabled>Selecciona una opción</option>
                 <option value="Mujer">Mujer</option>
                 <option value="Hombre">Hombre</option>
               </select>
@@ -405,7 +432,8 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", marginTop: "12px" }}>
             <div className="field">
               <label>Nivel de Estudios *</label>
-              <select value={studyLevel} onChange={(e) => setStudyLevel(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+              <select required value={studyLevel} onChange={(e) => setStudyLevel(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+                <option value="" disabled>Selecciona una opción</option>
                 {NIVELES_ESTUDIO.map((n) => (
                   <option key={n} value={n}>{n}</option>
                 ))}
@@ -413,7 +441,8 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
             </div>
             <div className="field">
               <label>Programa Educativo (Carrera) *</label>
-              <select value={major} onChange={(e) => setMajor(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+              <select required value={major} onChange={(e) => setMajor(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+                <option value="" disabled>Selecciona una carrera</option>
                 {activeCareers.map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}
@@ -445,7 +474,8 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
             />
             <div className="field">
               <label>Cuatrimestre a cursar *</label>
-              <select value={academicTerm} onChange={(e) => setAcademicTerm(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+              <select required value={academicTerm} onChange={(e) => setAcademicTerm(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+                <option value="" disabled>Selecciona un cuatrimestre</option>
                 {activeTerms.map((t) => (
                   <option key={t} value={t}>{t} Cuatrimestre</option>
                 ))}
@@ -646,7 +676,8 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
               <Field label="Edad *" type="number" min="15" max="80" required value={edad} onChange={(e) => setEdad(e.target.value)} />
               <div className="field">
                 <label>Estado Civil *</label>
-                <select value={estadoCivil} onChange={(e) => setEstadoCivil(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+                <select required value={estadoCivil} onChange={(e) => setEstadoCivil(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+                  <option value="" disabled>Selecciona una opción</option>
                   <option value="Soltero(a)">Soltero(a)</option>
                   <option value="Casado(a)">Casado(a)</option>
                   <option value="Unión Libre">Unión Libre</option>
@@ -732,7 +763,8 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
               <Field label="Gasto diario en transporte (MXN) *" type="number" min="0" required value={transporteDiario} onChange={(e) => setTransporteDiario(e.target.value)} />
               <div className="field">
                 <label>Tipo de vivienda *</label>
-                <select value={tipoVivienda} onChange={(e) => setTipoVivienda(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+                <select required value={tipoVivienda} onChange={(e) => setTipoVivienda(e.target.value)} style={{ padding: "8px", borderRadius: "var(--radius)", border: "1px solid var(--line)", width: "100%" }}>
+                  <option value="" disabled>Selecciona una opción</option>
                   <option value="Propia">Propia</option>
                   <option value="Rentada">Rentada</option>
                   <option value="Prestada">Prestada</option>

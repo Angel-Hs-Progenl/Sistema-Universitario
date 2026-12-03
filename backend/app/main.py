@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from .core.auth import router as auth_router
 from .core.google_oauth import router as google_router
+from .core.access import router as access_router
 from .core.security import ORIGINS, PRODUCTION
 from .modules.titulacion.router import router as titles_router
 from .modules.becas.router import router as becas_router
@@ -44,7 +45,7 @@ async def security(request: Request, call_next):
             return JSONResponse(
                 {"detail": "Tamaño de solicitud inválido."}, status_code=400
             )
-        if size > 6 * 1024 * 1024:
+        if size > 11 * 1024 * 1024:
             return JSONResponse(
                 {"detail": "La solicitud supera el tamaño permitido."}, status_code=413
             )
@@ -102,6 +103,7 @@ def health():
 
 app.include_router(auth_router)
 app.include_router(google_router)
+app.include_router(access_router)
 app.include_router(titles_router)
 app.include_router(becas_router)
 app.include_router(evaluations_router)

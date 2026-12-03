@@ -1,0 +1,207 @@
+.access-admin-page {
+  padding-block: var(--space-8) var(--space-16);
+}
+.access-admin-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+.access-admin-heading h1 {
+  margin-block: var(--space-2);
+}
+.access-admin-heading p {
+  max-width: 660px;
+  margin-bottom: 0;
+  color: var(--muted);
+}
+.access-admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.access-admin-tabs button {
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  background: none;
+  cursor: pointer;
+}
+.access-admin-tabs button[aria-pressed="true"] {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+  font-weight: 700;
+}
+.access-admin-grid {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.8fr) minmax(0, 1.5fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.access-admin-list,
+.access-admin-detail {
+  min-width: 0;
+  padding: var(--space-6);
+}
+.access-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid var(--line);
+  padding-inline: var(--space-3);
+}
+.access-search input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding-block: var(--space-3);
+}
+.access-result-count {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.access-user-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.access-user-list li {
+  border-bottom: 1px solid var(--line);
+}
+.access-user-list button {
+  display: grid;
+  width: 100%;
+  padding: var(--space-4);
+  text-align: left;
+  gap: var(--space-1);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.access-user-list button:hover,
+.access-user-list button.selected {
+  background: var(--canvas);
+}
+.access-user-list button.selected {
+  box-shadow: inset 3px 0 var(--brand);
+}
+.access-user-list span {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.access-user-list small {
+  color: var(--brand);
+  font-weight: 700;
+}
+.access-pagination {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.access-detail-heading {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-4);
+}
+.access-detail-heading h2 {
+  margin-block: var(--space-1);
+}
+.access-detail-heading p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.access-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-6);
+  margin: 0;
+}
+.access-facts div {
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.access-facts dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.access-facts dd {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.access-review-note {
+  padding: var(--space-4);
+  background: var(--canvas);
+  border-left: 2px solid var(--gold);
+}
+.access-decision {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.access-decision h3 {
+  margin: 0;
+}
+.access-decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.access-history {
+  margin-top: var(--space-8);
+}
+.access-history ol {
+  list-style: none;
+  padding: 0;
+}
+.access-history li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.access-history time {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.access-detail-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  min-height: 280px;
+  color: var(--muted);
+}
+.access-detail-empty h2 {
+  color: var(--ink);
+  margin: 0;
+}
+@media (max-width: 850px) {
+  .access-admin-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 550px) {
+  .access-admin-heading {
+    display: block;
+  }
+  .access-admin-heading button {
+    margin-top: var(--space-4);
+  }
+  .access-facts {
+    grid-template-columns: 1fr;
+  }
+  .access-history li {
+    display: grid;
+  }
+}

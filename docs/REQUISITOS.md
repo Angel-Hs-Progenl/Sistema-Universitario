@@ -120,6 +120,10 @@ BASE-07: logo oficial aportado, transición hacia marca propuesta del azor y men
 
 Autorización: líder en este chat; confirmó Google Workspace y teléfono con contraseña. Google está implementado pero su activación y prueba real dependen de OAuth institucional. La propuesta gráfica y el procedimiento de vinculación siguen pendientes de aprobación institucional. Ver CASCADA.md y ACCESO-INSTITUCIONAL.md.
 
+## Ampliación solicitada · CR-019
+
+3 de diciembre de 2026. El líder solicita abrir el acceso de Google a correos verificados de dominios `.edu.mx`, con excepciones aún por definir, y crear un módulo exclusivo de Administración para revisar solicitudes y asignar roles. Una identidad nueva queda sin rol y sin acceso a módulos hasta que Administración aprueba. La persona declara nombre, función solicitada, área o carrera e identificador institucional; estos datos no constituyen por sí mismos una verificación académica o laboral. Las cuentas demo permanecen para pruebas en desarrollo. El acceso real con Google requiere cliente OAuth y callback configurados en el entorno de despliegue. Esta ampliación sustituye, para Google, la prehabilitación y el dominio exacto de BASE-08; no cambia el teléfono vinculado ni la separación de funciones de las áreas.
+
 ## Aclaración de plataforma y necesidades futuras · CR-008
 
 13 de octubre de 2026. El líder indica expresamente que la plataforma contempla también coevaluación y autoevaluación de clase cada parcial, además de evaluación docente, Becas y Titulación. Esta necesidad procede del chat; no se atribuye al documento fuente de evaluación docente.

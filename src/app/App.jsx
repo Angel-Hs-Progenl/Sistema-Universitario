@@ -16,6 +16,10 @@ const TitleLayout = lazy(() => import("../modules/titulacion/Layout"));
 const Workspace = lazy(() => import("../modules/titulacion/Workspace"));
 const Profile = lazy(() => import("../modules/titulacion/Profile"));
 const Account = lazy(() => import("../modules/auth/Account"));
+const AccessRequest = lazy(() => import("../modules/auth/AccessRequest"));
+const AccessManagement = lazy(
+  () => import("../modules/admin/AccessManagement"),
+);
 export default function App() {
   return (
     <AuthProvider>
@@ -31,6 +35,7 @@ export default function App() {
               }
             />
             <Route path="acceso" element={<Login />} />
+            <Route path="solicitar-acceso" element={<AccessRequest />} />
             <Route path="recuperar" element={<Recover />} />
             <Route
               path="cuenta"
@@ -42,6 +47,14 @@ export default function App() {
             />
             <Route path="ayuda" element={<Help />} />
             <Route path="privacidad" element={<Privacy />} />
+            <Route
+              path="administracion"
+              element={
+                <RoleRoute roles={["administrador"]}>
+                  <AccessManagement />
+                </RoleRoute>
+              }
+            />
             <Route
               path="notificaciones"
               element={
