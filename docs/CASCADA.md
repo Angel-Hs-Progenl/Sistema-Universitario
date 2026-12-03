@@ -192,14 +192,10 @@ Pendiente de definición con las áreas: responsables definitivos, procedimiento
 
 27 de noviembre de 2026. El líder proporciona seis fotografías de un azor y solicita acercar el ave animada a su anatomía, conservando el tipo de dibujo, la composición y la animación existentes. Se redibuja únicamente `src/modules/auth/Goshawk.jsx`: cabeza gris oscura con ceja clara y ojo ámbar, pico curvo, pecho barrado, alas con plumas diferenciadas y cola transversalmente bandada. Se reutilizan los tokens de color y la clase `scene-azor`; no cambian el movimiento, el control del footer, la escena de documentos, la marca ni las tareas de la aplicación. Las fotografías permanecen como referencias de la conversación, fuera de Git. Esta revisión visual no equivale a aprobación de una mascota institucional.
 
-## Registro CR-017 · Ajustes de operación real UTO en Becas (Catálogos, correos y flujo Tesorería)
+## Seguimiento TIT-09 y TIT-11 · Pago pendiente en Escolares
 
-2 de diciembre de 2026. Adecuaciones solicitadas tras revisión con el cliente y autorizadas para el módulo de Becas:
-- Periodos definidos por catálogo predefinido (`enero - abril`, `mayo - agosto`, `septiembre - diciembre`) + selector desplegable de año y fecha editable de reinscripción por convocatoria.
-- Eliminación de la Constancia de No Adeudo y eliminación de la exigencia de kárdex para Beca Académica (verificación interna en sistema escolar).
-- Retiro de los campos de monto y número de apoyos del formulario de creación y vistas de convocatoria; la asignación de porcentajes y monto final a pagar se captura manualmente tras la reunión presencial con el comité evaluador.
-- Restricción estricta de una sola postulación por estudiante por periodo cuatrimestral (`periodo_actual`), sin importar el dictamen obtenido.
-- Unificación operativa para la responsable de Becas (`evaluador` / `escolares`) incluyendo gráficas/desglose imprimible y exportación para Tesorería, así como consulta de órdenes enviadas.
-- Modificación controlada de documentación: el estudiante solo puede reemplazar archivos cuando existen observaciones negativas y la responsable de Becas autoriza explícitamente la edición (`allow_doc_edit`).
-- Correos predeterminados institucionales (vía SMTP cuando esté configurado o `outbox` en desarrollo) con las plantillas de condonación parcial (50%-90%, vigencia 24h) y exención del 100%, observaciones negativas y envío de órdenes PDF adjuntas desde Tesorería con copia a Becas.
-- Migración Alembic `0013_becas_ajustes_cliente_correos.py`. Pruebas automatizadas verificadas (34 pasadas, 1 omitida en pytest; 14/14 en node tests; build Vite limpio).
+3 de diciembre de 2026. El líder reporta que, al intentar validar un expediente desde Escolares, falta el comprobante de pago y no aparece un botón para dictaminarlo. La regla vigente reserva el dictamen del pago a Tesorería. La pantalla de Escolares ahora nombra el área responsable, ofrece una descarga visible del comprobante para consulta y muestra los requisitos pendientes antes de habilitar «Validar expediente». El servidor mantiene la comprobación de permisos y de los siete dictámenes y la liberación de Vinculación. El caso local revisado tenía seis documentos validados, pago recibido sin dictamen y Vinculación liberada; no se alteraron esos registros.
+
+## Seguimiento BEC-11 y BEC-13 · Acceso a expediente y datos bancarios
+
+3 de diciembre de 2026. La revisión integral posterior al pull detectó que la descarga de documentos y la consulta del Anexo 1 aceptaban roles ajenos a Becas, y que la actualización de datos bancarios permitía cuentas distintas del estudiante titular. Se alinean las lecturas con el acceso ya establecido para el expediente (titular, Administración, Comité y Escolares); la captura de CLABE queda exclusivamente en el estudiante titular. No se cambian los datos existentes ni los roles institucionales.
