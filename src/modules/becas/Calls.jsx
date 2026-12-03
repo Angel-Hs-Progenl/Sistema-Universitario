@@ -21,8 +21,7 @@ export default function Calls() {
     () => (user.role === "estudiante" ? api("/becas/solicitudes") : Promise.resolve([])),
     [user.role],
   );
-  const [search, setSearch] = useState(""),
-    [modality, setModality] = useState(""),
+  const [modality, setModality] = useState(""),
     [selected, setSelected] = useState(null),
     [applying, setApplying] = useState(null),
     [createdApp, setCreatedApp] = useState(null),
@@ -33,11 +32,7 @@ export default function Calls() {
       (a) => (a.periodo_actual || "septiembre - diciembre 2026") === (call?.periodo_actual || "septiembre - diciembre 2026"),
     );
   const rows = (state.data || []).filter(
-    (c) =>
-      (!modality || c.modalidad === modality) &&
-      `${c.title} ${c.code} ${c.description}`
-        .toLocaleLowerCase()
-        .includes(search.toLocaleLowerCase()),
+    (c) => !modality || c.modalidad === modality,
   );
   async function apply(e) {
     e.preventDefault();
@@ -83,13 +78,6 @@ export default function Calls() {
         <div>
           <div className="work-toolbar">
             <Field
-              label="Buscar convocatoria"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Nombre o código"
-            />
-            <Field
               label="Modalidad"
               as="select"
               value={modality}
@@ -106,22 +94,19 @@ export default function Calls() {
           <LoadState state={state} empty="No hay convocatorias registradas">
             <p className="work-help" role="status">
               {rows.length} convocatorias
-              {search || modality
-                ? " coinciden con los filtros"
+              {modality
+                ? " coinciden con la modalidad seleccionada"
                 : " registradas"}
               .
             </p>
             {!rows.length && (
               <p>
-                Prueba otro nombre o modalidad.{" "}
+                Prueba otra modalidad.{" "}
                 <button
                   className="text-link"
-                  onClick={() => {
-                    setSearch("");
-                    setModality("");
-                  }}
+                  onClick={() => setModality("")}
                 >
-                  Limpiar filtros
+                  Mostrar todas
                 </button>
               </p>
             )}

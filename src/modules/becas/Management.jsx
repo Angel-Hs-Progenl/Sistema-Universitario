@@ -29,6 +29,65 @@ function splitPeriodo(str, defaultCuatri = "septiembre - diciembre", defaultYear
   return { cuatri: defaultCuatri, year: defaultYear };
 }
 
+const ALL_CUATRIMESTRES = ["1°", "2°", "3°", "4°", "5°", "6°", "7°", "8°", "9°", "10°", "11°"];
+
+function CuatrimestresChecklist({ label = "Cuatrimestres autorizados para postular *", selected, onChange }) {
+  return (
+    <div className="field" style={{ gridColumn: "1 / -1" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "6px" }}>
+        <label style={{ margin: 0 }}>{label}</label>
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="button button-secondary"
+            style={{ fontSize: "0.75rem", padding: "2px 8px" }}
+            onClick={() => onChange([...ALL_CUATRIMESTRES])}
+          >
+            Todos
+          </button>
+          <button
+            type="button"
+            className="button button-secondary"
+            style={{ fontSize: "0.75rem", padding: "2px 8px" }}
+            onClick={() => onChange([...CUATRIMESTRES_DEFAULT])}
+          >
+            Estándar (3°, 5°, 6°, 9°)
+          </button>
+          <button
+            type="button"
+            className="button button-secondary"
+            style={{ fontSize: "0.75rem", padding: "2px 8px" }}
+            onClick={() => onChange([])}
+          >
+            Limpiar
+          </button>
+        </div>
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", padding: "10px 12px", border: "1px solid var(--line)", borderRadius: "var(--radius)", background: "var(--surface)" }}>
+        {ALL_CUATRIMESTRES.map((cuatri) => {
+          const checked = selected.includes(cuatri);
+          return (
+            <label key={cuatri} style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "0.875rem", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    onChange([...selected, cuatri]);
+                  } else {
+                    onChange(selected.filter((c) => c !== cuatri));
+                  }
+                }}
+              />
+              {cuatri}
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function Socioeconomic() {
   const state = useAsync(() => api("/becas/socioeconomico"), []),
     mutation = useMutation();
@@ -158,6 +217,7 @@ export function ManageCalls() {
   const [createAnioActual, setCreateAnioActual] = useState("2026");
   const [createCuatriAnterior, setCreateCuatriAnterior] = useState("mayo - agosto");
   const [createAnioAnterior, setCreateAnioAnterior] = useState("2026");
+  const [createCuatris, setCreateCuatris] = useState([...CUATRIMESTRES_DEFAULT]);
 
   const [editingCall, setEditingCall] = useState(null);
   const [editCuatriActual, setEditCuatriActual] = useState("septiembre - diciembre");
@@ -222,9 +282,7 @@ export function ManageCalls() {
           periodo_actual: `${createCuatriActual} ${createAnioActual}`,
           periodo_anterior: `${createCuatriAnterior} ${createAnioAnterior}`,
           fecha_reinscripcion: (form.get("fecha_reinscripcion") || "").trim() || "lunes 31 de agosto de 2026",
-          cuatrimestres_habilitados: form.get("cuatrimestres_habilitados")
-            ? form.get("cuatrimestres_habilitados").split(",").map((x) => x.trim()).filter(Boolean)
-            : CUATRIMESTRES_DEFAULT,
+          cuatrimestres_habilitados: createCuatris.length > 0 ? createCuatris : CUATRIMESTRES_DEFAULT,
           custom_questions: form
             .get("custom_questions")
             .split("\n")
@@ -234,7 +292,10 @@ export function ManageCalls() {
       });
       await state.refresh();
     }, "Convocatoria guardada. La recepción se habilita durante las fechas registradas.");
-    if (ok) element.reset();
+    if (ok) {
+      element.reset();
+      setCreateCuatris([...CUATRIMESTRES_DEFAULT]);
+    }
   }
   return (
     <>
@@ -332,11 +393,10 @@ export function ManageCalls() {
                 </select>
               </div>
             </div>
-            <Field
-              name="cuatrimestres_habilitados"
-              label="Cuatrimestres para postular (separados por coma)"
-              defaultValue="3°, 5°, 6°, 9°"
-              hint="Ej: 3°, 5°, 6°, 9°"
+            <CuatrimestresChecklist
+              label="Cuatrimestres autorizados para postular *"
+              selected={createCuatris}
+              onChange={setCreateCuatris}
             />
             <Field
               name="min_gpa"
@@ -590,32 +650,11 @@ export function ManageCalls() {
               onChange={(e) => setEditFechaReinscripcion(e.target.value)}
               hint="Ej: lunes 31 de agosto de 2026"
             />
-            <div>
-              <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", marginBottom: "6px" }}>
-                Cuatrimestres autorizados para postular
-              </label>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
-                {["1°", "2°", "3°", "4°", "5°", "6°", "7°", "8°", "9°", "10°", "11°"].map((cuatri) => {
-                  const checked = editCuatris.includes(cuatri);
-                  return (
-                    <label key={cuatri} style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "0.875rem" }}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setEditCuatris([...editCuatris, cuatri]);
-                          } else {
-                            setEditCuatris(editCuatris.filter((c) => c !== cuatri));
-                          }
-                        }}
-                      />
-                      {cuatri}
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
+            <CuatrimestresChecklist
+              label="Cuatrimestres autorizados para postular"
+              selected={editCuatris}
+              onChange={setEditCuatris}
+            />
             <div>
               <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", marginBottom: "6px" }}>
                 Programas Educativos Habilitados (Vacío = Los 14 vigentes)
