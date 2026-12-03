@@ -855,8 +855,11 @@ def download_document(
     app = db.get(ScholarshipApplication, app_id)
     if not app:
         raise HTTPException(404, "Solicitud no encontrada.")
-    if user.role == "estudiante" and app.user_id != user.id:
-        raise HTTPException(403, "No tienes permiso para descargar este documento.")
+    if user.role == "estudiante":
+        if app.user_id != user.id:
+            raise HTTPException(403, "No tienes permiso para descargar este documento.")
+    else:
+        require_role(user, "administrador", "evaluador", "escolares")
 
     doc = db.get(ScholarshipDocument, doc_id)
     if not doc or doc.application_id != app.id:
@@ -1583,7 +1586,7 @@ def update_bank_data(
     app = db.get(ScholarshipApplication, app_id)
     if not app:
         raise HTTPException(404, "Solicitud no encontrada.")
-    if user.role == "estudiante" and app.user_id != user.id:
+    if user.role != "estudiante" or app.user_id != user.id:
         raise HTTPException(403, "No puedes modificar esta solicitud.")
 
     clabe_check = validate_clabe(payload.bank_clabe)
@@ -1845,8 +1848,11 @@ def get_anexo1_protesta(
     app = db.get(ScholarshipApplication, app_id)
     if not app:
         raise HTTPException(404, "Solicitud no encontrada.")
-    if user.role == "estudiante" and app.user_id != user.id:
-        raise HTTPException(403, "No puedes consultar datos de otro estudiante.")
+    if user.role == "estudiante":
+        if app.user_id != user.id:
+            raise HTTPException(403, "No puedes consultar datos de otro estudiante.")
+    else:
+        require_role(user, "administrador", "evaluador", "escolares")
 
     applicant = db.get(User, app.user_id)
     call = db.get(ScholarshipCall, app.call_id)
