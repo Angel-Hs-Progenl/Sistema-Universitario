@@ -191,3 +191,15 @@ Pendiente de definición con las áreas: responsables definitivos, procedimiento
 ## Registro CR-016 · Anatomía del azor de bienvenida
 
 27 de noviembre de 2026. El líder proporciona seis fotografías de un azor y solicita acercar el ave animada a su anatomía, conservando el tipo de dibujo, la composición y la animación existentes. Se redibuja únicamente `src/modules/auth/Goshawk.jsx`: cabeza gris oscura con ceja clara y ojo ámbar, pico curvo, pecho barrado, alas con plumas diferenciadas y cola transversalmente bandada. Se reutilizan los tokens de color y la clase `scene-azor`; no cambian el movimiento, el control del footer, la escena de documentos, la marca ni las tareas de la aplicación. Las fotografías permanecen como referencias de la conversación, fuera de Git. Esta revisión visual no equivale a aprobación de una mascota institucional.
+
+## Registro CR-017 · Ajustes de operación real UTO en Becas (Catálogos, correos y flujo Tesorería)
+
+2 de diciembre de 2026. Adecuaciones solicitadas tras revisión con el cliente y autorizadas para el módulo de Becas:
+- Periodos definidos por catálogo predefinido (`enero - abril`, `mayo - agosto`, `septiembre - diciembre`) + selector desplegable de año y fecha editable de reinscripción por convocatoria.
+- Eliminación de la Constancia de No Adeudo y eliminación de la exigencia de kárdex para Beca Académica (verificación interna en sistema escolar).
+- Retiro de los campos de monto y número de apoyos del formulario de creación y vistas de convocatoria; la asignación de porcentajes y monto final a pagar se captura manualmente tras la reunión presencial con el comité evaluador.
+- Restricción estricta de una sola postulación por estudiante por periodo cuatrimestral (`periodo_actual`), sin importar el dictamen obtenido.
+- Unificación operativa para la responsable de Becas (`evaluador` / `escolares`) incluyendo gráficas/desglose imprimible y exportación para Tesorería, así como consulta de órdenes enviadas.
+- Modificación controlada de documentación: el estudiante solo puede reemplazar archivos cuando existen observaciones negativas y la responsable de Becas autoriza explícitamente la edición (`allow_doc_edit`).
+- Correos predeterminados institucionales (vía SMTP cuando esté configurado o `outbox` en desarrollo) con las plantillas de condonación parcial (50%-90%, vigencia 24h) y exención del 100%, observaciones negativas y envío de órdenes PDF adjuntas desde Tesorería con copia a Becas.
+- Migración Alembic `0013_becas_ajustes_cliente_correos.py`. Pruebas automatizadas verificadas (34 pasadas, 1 omitida en pytest; 14/14 en node tests; build Vite limpio).

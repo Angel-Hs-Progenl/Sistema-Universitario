@@ -12,7 +12,22 @@ import {
   money,
   localDateInput,
 } from "../../shared/Work";
-import { MODALIDADES, CUATRIMESTRES_DEFAULT, CARRERAS_UTO } from "../../../shared/becas";
+import {
+  MODALIDADES,
+  CUATRIMESTRES_DEFAULT,
+  CARRERAS_UTO,
+  CUATRIMESTRES_PERIODO,
+  ANIOS_PERIODO,
+} from "../../../shared/becas";
+
+function splitPeriodo(str, defaultCuatri = "septiembre - diciembre", defaultYear = "2026") {
+  const s = (str || "").trim();
+  const match = s.match(/^(enero - abril|mayo - agosto|septiembre - diciembre)\s+(\d{4})$/i);
+  if (match) {
+    return { cuatri: match[1].toLowerCase(), year: match[2] };
+  }
+  return { cuatri: defaultCuatri, year: defaultYear };
+}
 
 export function Socioeconomic() {
   const state = useAsync(() => api("/becas/socioeconomico"), []),
@@ -139,17 +154,30 @@ export function Socioeconomic() {
 export function ManageCalls() {
   const state = useAsync(() => api("/becas/convocatorias"), []),
     mutation = useMutation();
+  const [createCuatriActual, setCreateCuatriActual] = useState("septiembre - diciembre");
+  const [createAnioActual, setCreateAnioActual] = useState("2026");
+  const [createCuatriAnterior, setCreateCuatriAnterior] = useState("mayo - agosto");
+  const [createAnioAnterior, setCreateAnioAnterior] = useState("2026");
+
   const [editingCall, setEditingCall] = useState(null);
-  const [editPeriodoActual, setEditPeriodoActual] = useState("");
-  const [editPeriodoAnterior, setEditPeriodoAnterior] = useState("");
+  const [editCuatriActual, setEditCuatriActual] = useState("septiembre - diciembre");
+  const [editAnioActual, setEditAnioActual] = useState("2026");
+  const [editCuatriAnterior, setEditCuatriAnterior] = useState("mayo - agosto");
+  const [editAnioAnterior, setEditAnioAnterior] = useState("2026");
+  const [editFechaReinscripcion, setEditFechaReinscripcion] = useState("lunes 31 de agosto de 2026");
   const [editCuatris, setEditCuatris] = useState([]);
   const [editCarreras, setEditCarreras] = useState([]);
   const [savingEdit, setSavingEdit] = useState(false);
 
   function openEditModal(c) {
+    const pActual = splitPeriodo(c.periodo_actual, "septiembre - diciembre", "2026");
+    const pAnt = splitPeriodo(c.periodo_anterior, "mayo - agosto", "2026");
     setEditingCall(c);
-    setEditPeriodoActual(c.periodo_actual || "septiembre - diciembre 2026");
-    setEditPeriodoAnterior(c.periodo_anterior || "mayo - agosto 2026");
+    setEditCuatriActual(pActual.cuatri);
+    setEditAnioActual(pActual.year);
+    setEditCuatriAnterior(pAnt.cuatri);
+    setEditAnioAnterior(pAnt.year);
+    setEditFechaReinscripcion(c.fecha_reinscripcion || "lunes 31 de agosto de 2026");
     setEditCuatris(c.cuatrimestres_habilitados && c.cuatrimestres_habilitados.length > 0 ? c.cuatrimestres_habilitados : CUATRIMESTRES_DEFAULT);
     setEditCarreras(c.carreras_habilitadas || []);
   }
@@ -161,8 +189,9 @@ export function ManageCalls() {
       await api(`/becas/convocatorias/${editingCall.id}`, {
         method: "PUT",
         body: {
-          periodo_actual: editPeriodoActual,
-          periodo_anterior: editPeriodoAnterior,
+          periodo_actual: `${editCuatriActual} ${editAnioActual}`,
+          periodo_anterior: `${editCuatriAnterior} ${editAnioAnterior}`,
+          fecha_reinscripcion: editFechaReinscripcion.trim() || "lunes 31 de agosto de 2026",
           cuatrimestres_habilitados: editCuatris,
           carreras_habilitadas: editCarreras,
         },
@@ -188,12 +217,11 @@ export function ManageCalls() {
           modalidad: form.get("modalidad"),
           description: form.get("description"),
           min_gpa: Number(form.get("min_gpa")),
-          amount: form.get("amount"),
-          slots: Number(form.get("slots")),
           start_date: new Date(form.get("start_date")).toISOString(),
           end_date: new Date(form.get("end_date")).toISOString(),
-          periodo_actual: form.get("periodo_actual") || "septiembre - diciembre 2026",
-          periodo_anterior: form.get("periodo_anterior") || "mayo - agosto 2026",
+          periodo_actual: `${createCuatriActual} ${createAnioActual}`,
+          periodo_anterior: `${createCuatriAnterior} ${createAnioAnterior}`,
+          fecha_reinscripcion: (form.get("fecha_reinscripcion") || "").trim() || "lunes 31 de agosto de 2026",
           cuatrimestres_habilitados: form.get("cuatrimestres_habilitados")
             ? form.get("cuatrimestres_habilitados").split(",").map((x) => x.trim()).filter(Boolean)
             : CUATRIMESTRES_DEFAULT,
@@ -258,20 +286,52 @@ export function ManageCalls() {
             maxLength={5000}
           />
           <div className="form-grid">
-            <Field
-              name="periodo_actual"
-              label="Periodo actual a cursar *"
-              required
-              defaultValue="septiembre - diciembre 2026"
-              hint="Ej: septiembre - diciembre 2026"
-            />
-            <Field
-              name="periodo_anterior"
-              label="Periodo anterior evaluado *"
-              required
-              defaultValue="mayo - agosto 2026"
-              hint="Ej: mayo - agosto 2026"
-            />
+            <div className="field">
+              <label>Periodo actual a cursar (Cuatrimestre y Año) *</label>
+              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "8px" }}>
+                <select
+                  value={createCuatriActual}
+                  onChange={(e) => setCreateCuatriActual(e.target.value)}
+                  required
+                >
+                  {CUATRIMESTRES_PERIODO.map((q) => (
+                    <option key={q} value={q}>{q}</option>
+                  ))}
+                </select>
+                <select
+                  value={createAnioActual}
+                  onChange={(e) => setCreateAnioActual(e.target.value)}
+                  required
+                >
+                  {ANIOS_PERIODO.map((y) => (
+                    <option key={y} value={String(y)}>{y}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="field">
+              <label>Periodo anterior evaluado (Cuatrimestre y Año) *</label>
+              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "8px" }}>
+                <select
+                  value={createCuatriAnterior}
+                  onChange={(e) => setCreateCuatriAnterior(e.target.value)}
+                  required
+                >
+                  {CUATRIMESTRES_PERIODO.map((q) => (
+                    <option key={q} value={q}>{q}</option>
+                  ))}
+                </select>
+                <select
+                  value={createAnioAnterior}
+                  onChange={(e) => setCreateAnioAnterior(e.target.value)}
+                  required
+                >
+                  {ANIOS_PERIODO.map((y) => (
+                    <option key={y} value={String(y)}>{y}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <Field
               name="cuatrimestres_habilitados"
               label="Cuatrimestres para postular (separados por coma)"
@@ -288,22 +348,13 @@ export function ManageCalls() {
               required
             />
             <Field
-              name="amount"
-              label="Monto del apoyo (MXN)"
-              type="number"
-              min=".01"
-              step=".01"
-              max="9999999999.99"
+              name="fecha_reinscripcion"
+              label="Fecha límite de reinscripción / entrega en Tesorería *"
               required
+              defaultValue="lunes 31 de agosto de 2026"
+              hint="Se incluye automáticamente en los correos predeterminados"
             />
-            <Field
-              name="slots"
-              label="Número de apoyos disponibles"
-              type="number"
-              min="1"
-              max="100000"
-              required
-            />
+            <div />
             <Field
               name="start_date"
               label="Apertura de recepción"
@@ -369,7 +420,6 @@ export function ManageCalls() {
                   <th>Cuatrimestres</th>
                   <th>Apertura</th>
                   <th>Cierre</th>
-                  <th>Cupo</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
@@ -390,7 +440,6 @@ export function ManageCalls() {
                     </td>
                     <td>{date(c.start_date)}</td>
                     <td>{date(c.end_date)}</td>
-                    <td>{c.slots}</td>
                     <td>
                       <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
                         <button
@@ -414,22 +463,23 @@ export function ManageCalls() {
                             onClick={async () => {
                               if (
                                 !window.confirm(
-                                  `¿Publicar los resultados registrados para ${c.title}? Cada estudiante podrá consultar su propio folio.`
+                                  `¿Publicar los resultados para ${c.title} y enviar los correos institucionales predeterminados a los postulantes?`
                                 )
                               )
                                 return;
                               try {
-                                await api(
+                                const res = await api(
                                   `/becas/convocatorias/${c.id}/publicar-resultados`,
                                   { method: "POST" }
                                 );
+                                alert(res.message || "Resultados publicados.");
                                 await state.refresh();
                               } catch (err) {
                                 alert(err.message || "Error al publicar resultados");
                               }
                             }}
                           >
-                            Publicar
+                            Publicar y Notificar
                           </button>
                         )}
                         <button
@@ -503,19 +553,42 @@ export function ManageCalls() {
           onClose={() => setEditingCall(null)}
         >
           <form onSubmit={handleSaveEdit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div className="field">
+              <label>Periodo actual a cursar (Cuatrimestre y Año) *</label>
+              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "8px" }}>
+                <select value={editCuatriActual} onChange={(e) => setEditCuatriActual(e.target.value)} required>
+                  {CUATRIMESTRES_PERIODO.map((q) => (
+                    <option key={q} value={q}>{q}</option>
+                  ))}
+                </select>
+                <select value={editAnioActual} onChange={(e) => setEditAnioActual(e.target.value)} required>
+                  {ANIOS_PERIODO.map((y) => (
+                    <option key={y} value={String(y)}>{y}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="field">
+              <label>Periodo anterior evaluado (Cuatrimestre y Año) *</label>
+              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "8px" }}>
+                <select value={editCuatriAnterior} onChange={(e) => setEditCuatriAnterior(e.target.value)} required>
+                  {CUATRIMESTRES_PERIODO.map((q) => (
+                    <option key={q} value={q}>{q}</option>
+                  ))}
+                </select>
+                <select value={editAnioAnterior} onChange={(e) => setEditAnioAnterior(e.target.value)} required>
+                  {ANIOS_PERIODO.map((y) => (
+                    <option key={y} value={String(y)}>{y}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <Field
-              label="Periodo actual a cursar *"
+              label="Fecha límite de reinscripción / entrega en Tesorería *"
               required
-              value={editPeriodoActual}
-              onChange={(e) => setEditPeriodoActual(e.target.value)}
-              hint="Ej: septiembre - diciembre 2026"
-            />
-            <Field
-              label="Periodo anterior evaluado *"
-              required
-              value={editPeriodoAnterior}
-              onChange={(e) => setEditPeriodoAnterior(e.target.value)}
-              hint="Ej: mayo - agosto 2026"
+              value={editFechaReinscripcion}
+              onChange={(e) => setEditFechaReinscripcion(e.target.value)}
+              hint="Ej: lunes 31 de agosto de 2026"
             />
             <div>
               <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", marginBottom: "6px" }}>
