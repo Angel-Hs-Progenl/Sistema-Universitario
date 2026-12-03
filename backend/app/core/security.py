@@ -72,6 +72,7 @@ def public_user(u):
         "display_name": u.display_name,
         "login_phone": u.login_phone,
         "google_linked": bool(u.google_sub),
+        "access_status": u.access_status,
     }
 
 
@@ -87,11 +88,21 @@ def current_user(request: Request, db: DBSession = Depends(get_db)):
                 403, "Sesión de formulario inválida. Recarga la página."
             )
     request.state.session = session
-    return db.get(User, session.user_id)
+    user = db.get(User, session.user_id)
+    if not user:
+        raise HTTPException(401, "Inicia sesión para continuar.")
+    pending_paths = {
+        "/api/v1/auth/me",
+        "/api/v1/auth/logout",
+        "/api/v1/auth/access-request",
+    }
+    if user.access_status != "approved" and request.url.path not in pending_paths:
+        raise HTTPException(403, "Tu acceso está pendiente de autorización.")
+    return user
 
 
 def require_role(user, *roles):
-    if user.role not in roles:
+    if user.access_status != "approved" or user.role not in roles:
         raise HTTPException(403, "Tu rol no tiene permiso para esta acción.")
 
 

@@ -1,0 +1,79 @@
+.access-request-page {
+  padding-block: var(--space-8) var(--space-16);
+}
+.access-intro {
+  max-width: 690px;
+  margin-bottom: var(--space-8);
+}
+.access-intro h1 {
+  margin-block: var(--space-2);
+}
+.access-request-grid {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.75fr) minmax(0, 1.5fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.access-identity,
+.access-form-panel {
+  padding: var(--space-6);
+}
+.access-identity h2,
+.access-form-panel h2 {
+  margin-block: var(--space-2) var(--space-6);
+}
+.access-identity dl {
+  margin: 0;
+}
+.access-identity dl div {
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.access-identity dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.access-identity dd {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.access-identity p,
+.access-form-help,
+.access-submitted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.access-form-heading {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+  align-items: start;
+}
+.access-status {
+  padding: var(--space-2) var(--space-3);
+  background: var(--sage);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.access-status.rejected {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.access-form {
+  display: grid;
+  gap: var(--space-4);
+}
+.access-form + button {
+  margin-top: var(--space-6);
+}
+@media (max-width: 760px) {
+  .access-request-grid {
+    grid-template-columns: 1fr;
+  }
+  .access-form-heading {
+    flex-wrap: wrap;
+  }
+}

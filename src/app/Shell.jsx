@@ -134,17 +134,31 @@ export default function Shell() {
           <header className="workspace-header">
             <div className="workspace-header-inner">
               <Brand />
-              <AppNavigation role={user.role} />
-              <button
-                className="icon-button app-menu-toggle"
-                aria-label="Abrir menú"
-                aria-haspopup="dialog"
-                aria-expanded={menu}
-                onClick={() => setMenu(true)}
-              >
-                <Menu size={19} />
-              </button>
-              <AccountMenu user={user} onLogout={exit} exiting={exiting} />
+              {user.access_status === "approved" && (
+                <AppNavigation role={user.role} />
+              )}
+              {user.access_status === "approved" && (
+                <button
+                  className="icon-button app-menu-toggle"
+                  aria-label="Abrir menú"
+                  aria-haspopup="dialog"
+                  aria-expanded={menu}
+                  onClick={() => setMenu(true)}
+                >
+                  <Menu size={19} />
+                </button>
+              )}
+              {user.access_status === "approved" ? (
+                <AccountMenu user={user} onLogout={exit} exiting={exiting} />
+              ) : (
+                <button
+                  className="button button-secondary"
+                  onClick={exit}
+                  disabled={exiting}
+                >
+                  {exiting ? "Saliendo…" : "Cerrar sesión"}
+                </button>
+              )}
             </div>
           </header>
           <div className="app-column">
@@ -165,7 +179,7 @@ export default function Shell() {
             </main>
             {footer}
           </div>
-          {menu && (
+          {menu && user.access_status === "approved" && (
             <NavigationDrawer user={user} onClose={() => setMenu(false)} />
           )}
         </div>

@@ -28,11 +28,8 @@ export default function PanelDictaminacion() {
   // Dictamen form state
   const [decision, setDecision] = useState("aprobada");
   const [committeeNotes, setCommitteeNotes] = useState("");
-  const [score, setScore] = useState("80");
-  const [studentPercentage, setStudentPercentage] = useState("53");
-  const [assignedAmount, setAssignedAmount] = useState("");
-  const [verifiedKardex, setVerifiedKardex] = useState(true);
-  const [sendEmailOnDictamen, setSendEmailOnDictamen] = useState(true);
+  const [score, setScore] = useState("");
+  const [studentPercentage, setStudentPercentage] = useState("");
   const [savingDictamen, setSavingDictamen] = useState(false);
   const [dictamenSuccess, setDictamenSuccess] = useState("");
   const [dictamenError, setDictamenError] = useState("");
@@ -86,29 +83,26 @@ export default function PanelDictaminacion() {
     [selectedAppId]
   );
 
-  function executeAutoFilter() {
+  async function executeAutoFilter() {
     setRunningRules(true);
     setRuleResult(null);
-
-    // Simulate batch rules evaluation based on current applications
-    setTimeout(() => {
-      if (!applications) {
-        setRunningRules(false);
-        return;
-      }
+    try {
+      const evaluations = await Promise.all(
+        (applications || []).map((app) =>
+          api(`/becas/solicitudes/${app.id}/evaluar-reglas`, { method: "POST" })
+        )
+      );
       let eligible = 0;
       let discarded = 0;
       const issuesList = [];
-
-      applications.forEach((app) => {
-        // Assume default min gpa 8.0 or based on modality
-        const minGpa = app.modalidad === "academica" ? 9.0 : 8.0;
-        if (app.gpa < minGpa) {
+      (applications || []).forEach((app, index) => {
+        const evaluation = evaluations[index];
+        if (!evaluation.meets_requirements) {
           discarded++;
           issuesList.push({
             folio: app.folio,
             student: app.applicant.name,
-            reason: `Promedio ${app.gpa.toFixed(1)} inferior al mínimo requerido de ${minGpa.toFixed(1)}.`,
+            reason: evaluation.issues.join(" "),
           });
         } else {
           eligible++;
@@ -116,13 +110,16 @@ export default function PanelDictaminacion() {
       });
 
       setRuleResult({
-        total: applications.length,
+        total: evaluations.length,
         eligible,
         discarded,
         issuesList,
       });
+    } catch (err) {
+      setRuleResult({ error: err.message });
+    } finally {
       setRunningRules(false);
-    }, 400);
+    }
   }
 
   async function handleSocioValidate(e) {
@@ -139,6 +136,7 @@ export default function PanelDictaminacion() {
           validation_status: socioStatus,
           validation_notes: socioNotes,
           verified_score: socioScoreVal ? parseFloat(socioScoreVal) : undefined,
+          updated_at: appDetail.socioeconomic.updated_at,
         },
       });
       setSocioMsg("Validación socioeconómica registrada exitosamente.");
@@ -231,10 +229,7 @@ export default function PanelDictaminacion() {
           committee_notes: committeeNotes,
           score: parseFloat(score) || undefined,
           student_percentage: decision === "aprobada" ? parseFloat(studentPercentage) : undefined,
-          assigned_amount: decision === "aprobada" && assignedAmount !== "" ? parseFloat(assignedAmount) : undefined,
-          verified_kardex: decision === "aprobada" ? verifiedKardex : false,
-          send_email: sendEmailOnDictamen && (decision === "aprobada" || decision === "rechazada"),
-          version: appDetail?.version,
+          version: appDetail.version,
         },
       });
       setDictamenSuccess("Dictamen emitido y guardado exitosamente.");
@@ -263,14 +258,15 @@ export default function PanelDictaminacion() {
           type="button"
           className="button button-primary"
           onClick={executeAutoFilter}
-          disabled={runningRules}
+          disabled={runningRules || loading || !applications}
         >
           <Sparkles size={16} /> {runningRules ? "Evaluando reglas…" : "Ejecutar motor de reglas"}
         </button>
       </div>
 
       {/* Caja de resultados del motor de reglas */}
-      {ruleResult && (
+      {ruleResult?.error && <Alert>{ruleResult.error}</Alert>}
+      {ruleResult && !ruleResult.error && (
         <div className="rules-banner">
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: "700", color: "var(--brand)" }}>
@@ -278,12 +274,12 @@ export default function PanelDictaminacion() {
               <span>Resultado del filtrado automático:</span>
             </div>
             <p style={{ margin: "4px 0 0 0", fontSize: "0.875rem" }}>
-              Analizadas <strong>{ruleResult.total}</strong> solicitudes: <strong>{ruleResult.eligible}</strong> cumplen con el promedio mínimo requerido y <strong>{ruleResult.discarded}</strong> fueron identificadas para descarte por no cubrir el promedio base.
+              Analizadas <strong>{ruleResult.total}</strong> solicitudes: <strong>{ruleResult.eligible}</strong> cumplen con el promedio mínimo requerido y <strong>{ruleResult.discarded}</strong> no lo cumplen. El comité debe revisar cada expediente antes de resolver.
             </p>
           </div>
           {ruleResult.discarded > 0 && (
             <span style={{ background: "var(--error)", color: "white", padding: "4px 8px", borderRadius: "var(--radius)", fontSize: "0.75rem", fontWeight: "700" }}>
-              {ruleResult.discarded} Descartadas por reglas
+              {ruleResult.discarded} No cumplen el promedio
             </span>
           )}
         </div>
@@ -385,7 +381,7 @@ export default function PanelDictaminacion() {
                         setDictamenError("");
                       }}
                     >
-                      Evaluar
+                      {["recibida", "revision"].includes(app.status) ? "Evaluar" : "Consultar"}
                     </button>
                   </td>
                 </tr>
@@ -676,6 +672,7 @@ export default function PanelDictaminacion() {
               </div>
 
               {/* Formulario de Dictamen */}
+              {["recibida", "revision"].includes(appDetail.status) && (
               <form onSubmit={handleDictamenSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                 <h4 style={{ margin: "8px 0 0 0", color: "var(--brand)" }}>Resolución del Comité Evaluador</h4>
                 {dictamenSuccess && <div className="alert success">{dictamenSuccess}</div>}
@@ -733,7 +730,7 @@ export default function PanelDictaminacion() {
                       <div>
                         <small style={{ color: "var(--muted)" }}>Condonación otorgada</small>
                         <p style={{ margin: "6px 0 0 0", fontSize: "1.25rem", fontWeight: "700", color: "var(--green)" }}>
-                          {100 - (parseFloat(studentPercentage) || 0)}% de Beca
+                          {studentPercentage === "" ? "—" : `${100 - parseFloat(studentPercentage)}% de Beca`}
                         </p>
                         <small style={{ color: "var(--muted)" }}>
                           {100 - (parseFloat(studentPercentage) || 0) >= 100
@@ -742,16 +739,6 @@ export default function PanelDictaminacion() {
                         </small>
                       </div>
                     </div>
-                    {appDetail.documents.length === 0 && (
-                      <label style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "0.8125rem", marginTop: "6px", cursor: "pointer" }}>
-                        <input
-                          type="checkbox"
-                          checked={verifiedKardex}
-                          onChange={(e) => setVerifiedKardex(e.target.checked)}
-                        />
-                        Confirmo haber verificado el promedio / kárdex del estudiante directamente en sistema escolar.
-                      </label>
-                    )}
                   </div>
                 )}
 
@@ -800,10 +787,11 @@ export default function PanelDictaminacion() {
                     type="submit"
                     className="button button-primary"
                   >
-                    Emitir dictamen oficial
+                    Registrar dictamen
                   </BusyButton>
                 </div>
               </form>
+              )}
 
               {/* Acta Formal de Sesión */}
               {appDetail.status === "aprobada" && (

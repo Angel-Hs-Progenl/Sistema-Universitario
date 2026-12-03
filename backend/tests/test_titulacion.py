@@ -55,6 +55,10 @@ def test_area_permissions_and_minimum_data(clients):
     a = in_review(clients)
     payment = next(d for d in a["documents"] if d["kind"] == "pago")
     academic = next(d for d in a["documents"] if d["kind"] == "acta")
+    assert move(clients["administrador"], a, "incompleta", note="Corrección de prueba").status_code == 403
+    assert clients["administrador"].post(
+        f"{BASE}/documents/{academic['id']}/review", json={"status": "validado"}
+    ).status_code == 403
     for role in ["escolares", "administrador", "vinculacion", "estudiante"]:
         assert (
             clients[role]

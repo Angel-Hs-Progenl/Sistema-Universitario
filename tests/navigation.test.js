@@ -144,7 +144,24 @@ test("Recuperación y ayuda pública regresan al acceso; roles de personal no en
       "evaluacion-docente",
       "autoevaluacion",
       "coevaluacion",
+      "administracion",
     ],
+  );
+});
+
+test("Acceso y roles aparece solo para Administración", () => {
+  assert.deepEqual(moduleLinks("administracion", "estudiante"), []);
+  assert.deepEqual(moduleLinks("administracion", "administrador"), [
+    ["/administracion", "Solicitudes y usuarios"],
+  ]);
+  assert.ok(
+    homeShortcuts("administrador").some(
+      (item) => item.path === "/administracion",
+    ),
+  );
+  assert.equal(
+    breadcrumbsFor("/solicitar-acceso", true).at(-1).label,
+    "Solicitud de acceso",
   );
 });
 

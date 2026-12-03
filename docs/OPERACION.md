@@ -42,7 +42,7 @@ Alta de usuario (la contraseña se solicita oculta, no va en argumentos):
 .venv/Scripts/python.exe backend/manage.py create-user --email cuenta@utdeoriental.edu.mx --name 'Nombre autorizado' --role escolares
 ```
 
-La pantalla de administración de usuarios y asignación de permisos aún no está implementada. Las altas se hacen mediante CLI con acceso de operador al servidor.
+Este comando sirve para provisionar la primera cuenta administradora y cuentas con contraseña del portal. Las personas nuevas que entran con Google usan **Acceso y roles** (`/administracion`): Administración revisa su solicitud, registra el dictamen y asigna el rol. Las cuentas creadas por Google no tienen contraseña del portal. Las cuentas demo permanecen solo en desarrollo.
 
 Google Workspace, teléfono vinculado y requisitos de operación se documentan en [ACCESO-INSTITUCIONAL.md](ACCESO-INSTITUCIONAL.md). Un teléfono de contacto no se migra a credencial automáticamente. El menú de cuenta solo cambia el nombre visible; no asigna roles ni cambia datos del expediente.
 

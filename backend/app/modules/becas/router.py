@@ -119,8 +119,12 @@ def parse_json_field(val, fallback):
 
 
 @router.get("/convocatorias")
-def list_calls(db: Session = Depends(get_db)):
-    calls = db.scalars(select(ScholarshipCall).order_by(desc(ScholarshipCall.created_at))).all()
+def list_calls(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_role(user, "estudiante", "administrador", "escolares", "evaluador", "tesoreria", "auditor")
+    stmt = select(ScholarshipCall)
+    if user.role not in ("administrador", "escolares", "evaluador"):
+        stmt = stmt.where(ScholarshipCall.is_active.is_(True))
+    calls = db.scalars(stmt.order_by(desc(ScholarshipCall.created_at))).all()
     res = []
     for c in calls:
         res.append({
@@ -220,9 +224,9 @@ def create_call(
 class UpdateCallPayload(BaseModel):
     title: str | None = None
     description: str | None = None
-    min_gpa: float | None = None
-    amount: float | None = None
-    slots: int | None = None
+    min_gpa: float | None = PydField(default=None, ge=6.0, le=10.0)
+    amount: float | None = PydField(default=None, gt=0)
+    slots: int | None = PydField(default=None, gt=0)
     start_date: str | None = None
     end_date: str | None = None
     is_active: bool | None = None
@@ -242,7 +246,7 @@ def update_call(
     db: Session = Depends(get_db),
 ):
     require_role(user, "administrador", "evaluador", "escolares")
-    call = db.get(ScholarshipCall, call_id)
+    call = db.scalar(select(ScholarshipCall).where(ScholarshipCall.id == call_id).with_for_update())
     if not call:
         raise HTTPException(404, "Convocatoria no encontrada.")
 
@@ -255,6 +259,12 @@ def update_call(
     if payload.amount is not None:
         call.amount = payload.amount
     if payload.slots is not None:
+        approved_count = db.scalar(select(func.count(ScholarshipApplication.id)).where(
+            ScholarshipApplication.call_id == call_id,
+            ScholarshipApplication.status.in_(("aprobada", "renovada", "concluida")),
+        ))
+        if payload.slots < approved_count:
+            raise HTTPException(409, "El cupo no puede ser menor al número de becas ya aprobadas.")
         call.slots = payload.slots
     if payload.is_active is not None:
         call.is_active = payload.is_active
@@ -303,7 +313,6 @@ def delete_call(
     if apps_count > 0:
         # Si tiene solicitudes no se destruye para preservar auditoría, se desactiva
         call.is_active = False
-        db.commit()
         audit_becas(
             db,
             user,
@@ -313,6 +322,7 @@ def delete_call(
             f"Se desactivó para preservar {apps_count} expediente(s)",
             request.client.host if request.client else "127.0.0.1",
         )
+        db.commit()
         return {"message": f"Convocatoria desactivada para preservar los {apps_count} expediente(s) asociados."}
 
     code = call.code
@@ -331,9 +341,10 @@ def delete_call(
 
 
 @router.get("/convocatorias/{call_id}")
-def get_call(call_id: int, db: Session = Depends(get_db)):
+def get_call(call_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_role(user, "estudiante", "administrador", "escolares", "evaluador", "tesoreria", "auditor")
     c = db.get(ScholarshipCall, call_id)
-    if not c:
+    if not c or (not c.is_active and user.role not in ("administrador", "escolares", "evaluador")):
         raise HTTPException(404, "Convocatoria no encontrada.")
     return {
         "id": c.id,
@@ -549,6 +560,7 @@ def create_application(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    require_role(user, "estudiante")
     call = db.get(ScholarshipCall, payload.call_id)
     if not call or not call.is_active or not utc(call.start_date) <= now() <= utc(call.end_date):
         raise HTTPException(400, "La convocatoria seleccionada no está disponible o ha cerrado.")
@@ -558,11 +570,8 @@ def create_application(
     if call.modalidad == "alimenticia" and system_norm != "presencial":
         raise HTTPException(400, "La Beca Alimenticia es exclusiva para el sistema presencial escolarizado de tiempo completo.")
 
-    if call.modalidad == "academica" and payload.gpa < 9.7 and call.min_gpa >= 9.7:
-        raise HTTPException(400, "La Beca Académica requiere un promedio mínimo de 9.70 en el cuatrimestre anterior evaluado.")
-
-    if call.modalidad == "escasos_recursos" and payload.gpa < 8.5 and call.min_gpa >= 8.5:
-        raise HTTPException(400, "La Beca de Escasos Recursos Económicos requiere un promedio mínimo de 8.50.")
+    if payload.gpa < call.min_gpa:
+        raise HTTPException(400, "El promedio no alcanza el mínimo de la convocatoria.")
 
     # Verificar que el estudiante solo pueda postularse a UNA beca por periodo cuatrimestral (sin importar estatus)
     periodo_actual = getattr(call, "periodo_actual", "septiembre - diciembre 2026") or "septiembre - diciembre 2026"
@@ -701,6 +710,7 @@ def get_application_detail(
             "validation_status": socio.validation_status if socio else "pendiente",
             "validation_notes": socio.validation_notes if socio else "",
             "verified_score": socio.verified_score if socio else None,
+            "updated_at": socio.updated_at.isoformat() if socio else None,
         } if socio else None,
         "bank_name": app.bank_name,
         "bank_clabe": app.bank_clabe,
@@ -726,13 +736,10 @@ def get_application_detail(
 class DictamenPayload(BaseModel):
     decision: str  # "aprobada", "rechazada", "revision"
     committee_notes: str = PydField(min_length=3)
-    score: float | None = None
+    score: float | None = PydField(default=None, ge=0, le=100)
     discount_percentage: float | None = PydField(default=None, ge=0, le=100)
     student_percentage: float | None = PydField(default=None, ge=0, le=100)
-    assigned_amount: float | None = PydField(default=None, ge=0)
-    verified_kardex: bool = False
-    send_email: bool = False
-    version: int | None = None
+    version: int = PydField(ge=1)
 
 
 @router.post("/solicitudes/{app_id}/dictamen")
@@ -745,7 +752,11 @@ def submit_dictamen(
     db: Session = Depends(get_db),
 ):
     require_role(user, "evaluador", "administrador", "escolares")
-    app = db.get(ScholarshipApplication, app_id)
+    call_id = db.scalar(select(ScholarshipApplication.call_id).where(ScholarshipApplication.id == app_id))
+    if call_id is None:
+        raise HTTPException(404, "Solicitud no encontrada.")
+    call = db.scalar(select(ScholarshipCall).where(ScholarshipCall.id == call_id).with_for_update())
+    app = db.scalar(select(ScholarshipApplication).where(ScholarshipApplication.id == app_id).with_for_update())
     if not app:
         raise HTTPException(404, "Solicitud no encontrada.")
 
@@ -753,14 +764,21 @@ def submit_dictamen(
         raise HTTPException(400, "Decisión no válida. Usa 'aprobada', 'rechazada' o 'revision'.")
 
     current_version = getattr(app, "version", 1)
-    if payload.version is not None and current_version != payload.version:
+    if current_version != payload.version:
         raise HTTPException(409, "La solicitud cambió o ya tiene dictamen. Recarga el expediente.")
-
-    prev_status = app.status
-    call = db.get(ScholarshipCall, app.call_id)
+    if app.status not in ("recibida", "revision"):
+        raise HTTPException(409, "La solicitud ya fue resuelta. Recarga el expediente.")
 
     # Validación previa a aprobación
     if payload.decision == "aprobada":
+        if app.gpa < call.min_gpa:
+            raise HTTPException(409, "El promedio no alcanza el mínimo de la convocatoria.")
+        approved_count = db.scalar(select(func.count(ScholarshipApplication.id)).where(
+            ScholarshipApplication.call_id == call.id,
+            ScholarshipApplication.status.in_(("aprobada", "renovada", "concluida")),
+        ))
+        if approved_count >= call.slots:
+            raise HTTPException(409, "La convocatoria ya no tiene cupos disponibles.")
         if (payload.student_percentage is not None and payload.discount_percentage is not None
                 and abs(payload.student_percentage + payload.discount_percentage - 100) > 0.01):
             raise HTTPException(400, "Los porcentajes de aportación y apoyo deben sumar 100.")
@@ -793,6 +811,11 @@ def submit_dictamen(
     if payload.decision in ("aprobada", "rechazada"):
         app.allow_doc_edit = False
 
+    app.version = current_version + 1
+    app.status = payload.decision
+    app.committee_notes = payload.committee_notes
+    if payload.score is not None:
+        app.socioeconomic_score = payload.score
     app.updated_at = now()
 
     # Notificar al aspirante en portal
@@ -884,11 +907,13 @@ async def upload_document(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    app = db.get(ScholarshipApplication, app_id)
+    app = db.scalar(select(ScholarshipApplication).where(ScholarshipApplication.id == app_id).with_for_update())
     if not app:
         raise HTTPException(404, "Solicitud no encontrada.")
     if user.role != "estudiante" or app.user_id != user.id:
         raise HTTPException(403, "No puedes subir documentos a esta solicitud.")
+    if app.status not in ("recibida", "revision"):
+        raise HTTPException(409, "El expediente ya fue resuelto; no acepta documentos.")
 
     if app.status not in ("recibida", "revision"):
         raise HTTPException(409, "El expediente ya fue dictaminado y no permite modificar documentación.")
@@ -897,44 +922,35 @@ async def upload_document(
     if kind not in valid_kinds:
         raise HTTPException(422, "Tipo de documento no válido.")
 
-    existing = db.scalar(
-        select(ScholarshipDocument).where(
-            ScholarshipDocument.application_id == app.id,
-            ScholarshipDocument.kind == kind,
-        )
-    )
-    if existing:
-        if not (existing.status == "rechazado" and bool(getattr(app, "allow_doc_edit", False))):
-            raise HTTPException(
-                403,
-                "Solo puedes modificar documentación cuando tiene observaciones negativas y autorización de la responsable de Becas.",
-            )
-    elif app.status == "revision" and not bool(getattr(app, "allow_doc_edit", False)):
-        raise HTTPException(
-            403,
-            "La responsable de Becas debe autorizar la carga adicional de documentos durante la revisión.",
-        )
+    existing = db.scalar(select(ScholarshipDocument).where(
+        ScholarshipDocument.application_id == app.id,
+        ScholarshipDocument.kind == kind,
+    ))
+    if existing and existing.status == "validado":
+        raise HTTPException(409, "Un documento validado no puede reemplazarse.")
 
-    content = await file.read()
-    max_bytes = 10 * 1024 * 1024
+    max_bytes = (1 * 1024 * 1024) if kind == "no_adeudo" else (10 * 1024 * 1024)
+    content = await file.read(max_bytes + 1)
+    if not content:
+        raise HTTPException(422, "El archivo está vacío.")
     if len(content) > max_bytes:
         raise HTTPException(413, "El archivo supera el límite permitido de 10 MB.")
 
-    allowed_mimes = ["application/pdf", "application/x-pdf", "application/octet-stream"]
-    if not (file.filename.lower().endswith(".pdf") or file.content_type in allowed_mimes):
+    original_name = Path((file.filename or "").replace("\\", "/")).name[:200]
+    if Path(original_name).suffix.lower() != ".pdf":
         raise HTTPException(400, "Formato no permitido. Solo se aceptan archivos PDF.")
 
     if not content.startswith(b"%PDF-"):
         raise HTTPException(422, "El archivo PDF está dañado o no es válido.")
 
-    stored_name = f"{uid()}{Path(file.filename).suffix.lower()}"
+    stored_name = f"{uid()}.pdf"
     upload_path = DATA_DIR / "uploads" / stored_name
     upload_path.write_bytes(content)
-
+    old_path = DATA_DIR / "uploads" / existing.stored_name if existing else None
     if existing:
-        existing.name = file.filename
+        existing.name = original_name
         existing.stored_name = stored_name
-        existing.mime = file.content_type
+        existing.mime = "application/pdf"
         existing.size = len(content)
         existing.status = "recibido"
         existing.note = ""
@@ -960,9 +976,9 @@ async def upload_document(
         doc = ScholarshipDocument(
             application_id=app.id,
             kind=kind,
-            name=file.filename,
+            name=original_name,
             stored_name=stored_name,
-            mime=file.content_type,
+            mime="application/pdf",
             size=len(content),
             status="recibido",
         )
@@ -970,9 +986,16 @@ async def upload_document(
 
     if hasattr(app, "version"):
         app.version = getattr(app, "version", 1) + 1
-
-    db.commit()
-    return {"message": "Documento recibido con éxito.", "kind": kind, "filename": file.filename}
+    app.updated_at = now()
+    audit_becas(db, user, "Documento recibido", "ScholarshipApplication", str(app.id), f"Tipo: {kind}")
+    try:
+        db.commit()
+    except Exception:
+        upload_path.unlink(missing_ok=True)
+        raise
+    if old_path:
+        old_path.unlink(missing_ok=True)
+    return {"message": "Documento recibido con éxito.", "kind": kind, "filename": original_name}
 
 
 class ReviewDocumentPayload(BaseModel):
@@ -992,7 +1015,7 @@ def review_document(
     db: Session = Depends(get_db),
 ):
     require_role(user, "evaluador", "administrador", "escolares")
-    app = db.get(ScholarshipApplication, app_id)
+    app = db.scalar(select(ScholarshipApplication).where(ScholarshipApplication.id == app_id).with_for_update())
     if not app:
         raise HTTPException(404, "Solicitud no encontrada.")
 
@@ -1127,14 +1150,12 @@ def download_document(
 # ---------------- ESTUDIO SOCIOECONÓMICO ---------------- #
 
 @router.get("/socioeconomico")
-@router.get("/socioeconomico")
 def get_socioeconomic(
     user_id: str | None = None,
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     require_role(user, "estudiante", "administrador", "evaluador", "escolares")
-    target_id = user.id
     target_id = user.id
     if user_id and user.role != "estudiante":
         target_id = user_id
@@ -1181,6 +1202,7 @@ def save_socioeconomic(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    require_role(user, "estudiante")
     score = calculate_vulnerability_score(
         monthly_income=payload.monthly_income,
         monthly_expenses=payload.monthly_expenses,
@@ -1188,7 +1210,9 @@ def save_socioeconomic(
         housing_type=payload.housing_type,
     )
 
-    socio = db.scalar(select(ScholarshipSocioeconomic).where(ScholarshipSocioeconomic.user_id == user.id))
+    socio = db.scalar(select(ScholarshipSocioeconomic).where(
+        ScholarshipSocioeconomic.user_id == user.id,
+    ).with_for_update())
     if socio:
         socio.monthly_income = payload.monthly_income
         socio.monthly_expenses = payload.monthly_expenses
@@ -1196,6 +1220,10 @@ def save_socioeconomic(
         socio.housing_type = payload.housing_type
         socio.vulnerability_score = score
         socio.details = json.dumps(payload.details, ensure_ascii=False)
+        socio.validation_status = "pendiente"
+        socio.verified_by_user_id = None
+        socio.validation_notes = ""
+        socio.verified_score = None
         socio.updated_at = now()
     else:
         socio = ScholarshipSocioeconomic(
@@ -1208,6 +1236,15 @@ def save_socioeconomic(
             details=json.dumps(payload.details, ensure_ascii=False),
         )
         db.add(socio)
+
+    open_apps = db.scalars(select(ScholarshipApplication).where(
+        ScholarshipApplication.user_id == user.id,
+        ScholarshipApplication.status.in_(("recibida", "revision")),
+    ).with_for_update()).all()
+    for application in open_apps:
+        application.socioeconomic_score = score
+        application.version += 1
+        application.updated_at = now()
 
     audit_becas(
         db,
@@ -1731,6 +1768,7 @@ def list_renewals(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    require_role(user, "estudiante", "administrador", "escolares", "evaluador")
     stmt = select(ScholarshipRenewal, ScholarshipApplication, ScholarshipCall, User).join(
         ScholarshipApplication, ScholarshipRenewal.original_application_id == ScholarshipApplication.id
     ).join(
@@ -1775,12 +1813,24 @@ def request_renewal(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    app = db.get(ScholarshipApplication, payload.original_application_id)
+    require_role(user, "estudiante")
+    app = db.scalar(select(ScholarshipApplication).where(
+        ScholarshipApplication.id == payload.original_application_id,
+    ).with_for_update())
     if not app or app.user_id != user.id:
         raise HTTPException(404, "Solicitud original no encontrada.")
 
     if app.status not in ("aprobada", "renovada"):
         raise HTTPException(400, "Solo becas aprobadas previamente pueden solicitar renovación.")
+    call = db.get(ScholarshipCall, app.call_id)
+    if payload.current_gpa < call.min_gpa:
+        raise HTTPException(409, "El promedio no alcanza el mínimo de la convocatoria original.")
+    pending = db.scalar(select(ScholarshipRenewal.id).where(
+        ScholarshipRenewal.original_application_id == app.id,
+        ScholarshipRenewal.status == "solicitada",
+    ))
+    if pending is not None:
+        raise HTTPException(409, "Ya hay una renovación pendiente para esta beca.")
 
     renewal = ScholarshipRenewal(
         original_application_id=app.id,
@@ -2041,7 +2091,8 @@ class ValidateSocioPayload(BaseModel):
     user_id: str
     validation_status: str  # "validado" o "observado"
     validation_notes: str = ""
-    verified_score: float | None = None
+    verified_score: float | None = PydField(default=None, ge=0, le=100)
+    updated_at: datetime
 
 
 @router.post("/socioeconomico/validar")
@@ -2054,10 +2105,14 @@ def validate_socioeconomic(
     """Personal de Trabajo Social o Evaluador valida el perfil socioeconómico de un estudiante."""
     require_role(user, "administrador", "evaluador", "escolares")
     socio = db.scalar(
-        select(ScholarshipSocioeconomic).where(ScholarshipSocioeconomic.user_id == payload.user_id)
+        select(ScholarshipSocioeconomic).where(
+            ScholarshipSocioeconomic.user_id == payload.user_id,
+        ).with_for_update()
     )
     if not socio:
         raise HTTPException(404, "Estudio socioeconómico no encontrado para este usuario.")
+    if utc(socio.updated_at) != utc(payload.updated_at):
+        raise HTTPException(409, "El estudio cambió. Recarga antes de validar.")
 
     if payload.validation_status not in ("validado", "observado"):
         raise HTTPException(400, "Estado de validación no válido. Usa 'validado' u 'observado'.")
@@ -2065,8 +2120,11 @@ def validate_socioeconomic(
     socio.validation_status = payload.validation_status
     socio.verified_by_user_id = user.id
     socio.validation_notes = payload.validation_notes
-    if payload.verified_score is not None:
-        socio.verified_score = float(payload.verified_score)
+    socio.verified_score = (
+        float(payload.verified_score)
+        if payload.validation_status == "validado" and payload.verified_score is not None
+        else None
+    )
     socio.updated_at = now()
 
     target_user = db.get(User, payload.user_id)
@@ -2113,12 +2171,26 @@ def resolve_renewal(
 ):
     """Personal de becas resuelve (aprueba o rechaza) una solicitud de renovación de beca."""
     require_role(user, "administrador", "evaluador", "escolares")
-    renewal = db.get(ScholarshipRenewal, renewal_id)
+    renewal = db.scalar(select(ScholarshipRenewal).where(
+        ScholarshipRenewal.id == renewal_id,
+    ).with_for_update())
     if not renewal:
         raise HTTPException(404, "Solicitud de renovación no encontrada.")
 
     if payload.decision not in ("aprobada_renovacion", "rechazada_renovacion"):
         raise HTTPException(400, "Decisión no válida. Usa 'aprobada_renovacion' o 'rechazada_renovacion'.")
+    if renewal.status != "solicitada":
+        raise HTTPException(409, "La renovación ya fue resuelta.")
+
+    original_app = db.scalar(select(ScholarshipApplication).where(
+        ScholarshipApplication.id == renewal.original_application_id,
+    ).with_for_update())
+    if not original_app or original_app.status not in ("aprobada", "renovada"):
+        raise HTTPException(409, "La beca original ya no está activa.")
+    if payload.decision == "aprobada_renovacion":
+        call = db.get(ScholarshipCall, original_app.call_id)
+        if renewal.current_gpa < call.min_gpa:
+            raise HTTPException(409, "El promedio no alcanza el mínimo de la convocatoria original.")
 
     renewal.status = payload.decision
     renewal.reviewed_by_user_id = user.id
@@ -2127,10 +2199,9 @@ def resolve_renewal(
 
     # Si se aprueba, actualizar la solicitud original
     if payload.decision == "aprobada_renovacion":
-        original_app = db.get(ScholarshipApplication, renewal.original_application_id)
-        if original_app:
-            original_app.status = "renovada"
-            original_app.updated_at = now()
+        original_app.status = "renovada"
+        original_app.version += 1
+        original_app.updated_at = now()
 
     decision_label = RENEWAL_ESTADOS.get(payload.decision, payload.decision)
     db.add(

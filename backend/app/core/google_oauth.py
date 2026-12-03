@@ -20,8 +20,8 @@ from google.auth.transport import requests as google_requests
 from google.auth.exceptions import GoogleAuthError
 
 from .database import get_db
-from .identity import DOMAIN, safe_next, validate_google_claims
-from .models import OAuthAttempt, User, AccountEvent
+from .identity import safe_next, validate_google_claims
+from .models import OAuthAttempt, User, AccountEvent, now
 from .security import ORIGIN, PRODUCTION, digest, rate_limit
 from .sessions import establish_session
 
@@ -43,7 +43,7 @@ def options():
     client_id, secret = configuration()
     return {
         "google_enabled": bool(client_id and secret),
-        "institutional_domain": DOMAIN,
+        "institutional_domain": ".edu.mx",
         "phone_enabled": True,
     }
 
@@ -81,7 +81,6 @@ def start(request: Request, next: str = "/", db: DBSession = Depends(get_db)):
             "redirect_uri": redirect_uri(),
             "response_type": "code",
             "scope": "openid email",
-            "hd": DOMAIN,
             "state": state,
             "nonce": nonce,
             "code_challenge": challenge,
@@ -178,8 +177,24 @@ def callback(
         return failure("denied")
     if not user:
         user = db.scalar(select(User).where(User.email == email).with_for_update())
-    if not user or (user.google_sub and user.google_sub != sub):
+    if user and user.google_sub and user.google_sub != sub:
         return failure("denied")
+    if not user:
+        google_name = claims.get("name")
+        name = google_name.strip()[:150] if isinstance(google_name, str) else ""
+        user = User(
+            email=email,
+            name=name or email.split("@", 1)[0],
+            role=None,
+            password="!google-only",
+            google_sub=sub,
+            access_status="pending",
+            google_domain=str(claims.get("hd") or ""),
+            google_verified_at=now(),
+        )
+        db.add(user)
+        db.flush()
+        db.add(AccountEvent(user_id=user.id, actor_id=user.id, action="Solicitud de acceso con Google creada"))
     if not user.google_sub:
         user.google_sub = sub
         db.add(
@@ -189,7 +204,10 @@ def callback(
                 action="Identidad de Google institucional vinculada",
             )
         )
-    response = RedirectResponse(ORIGIN + next_path, status_code=303)
+    user.google_verified_at = now()
+    user.google_domain = str(claims.get("hd") or "")
+    destination = next_path if user.access_status == "approved" else "/solicitar-acceso"
+    response = RedirectResponse(ORIGIN + destination, status_code=303)
     response.delete_cookie(COOKIE, path=COOKIE_PATH)
     establish_session(db, response, user, "Acceso con Google institucional", auth_method="google")
     return response

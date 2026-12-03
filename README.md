@@ -55,7 +55,7 @@ Para detener los dos servidores: `./scripts/start-local.ps1 -Stop`. También pue
 
 - Inicio de servicios, acceso y recuperación de contraseña con token de un solo uso.
 - Acceso con teléfono vinculado y contraseña del portal; menú de cuenta y edición de nombre visible.
-- Integración Google Workspace preparada: restringida al dominio institucional y a usuarios ya habilitados; su activación requiere configurar OAuth. [Instrucciones y límites](docs/ACCESO-INSTITUCIONAL.md).
+- Google OIDC: cuentas verificadas de dominios `.edu.mx` crean una solicitud sin rol; Administración revisa los datos y asigna el acceso. Excepciones por correo exacto requieren configuración explícita. El botón se activa al configurar OAuth real. [Instrucciones y límites](docs/ACCESO-INSTITUCIONAL.md).
 - Perfil académico, folio único y un expediente activo por estudiante.
 - Carga y reemplazo de PDF/JPG de hasta 5 MB; descarga autorizada.
 - Envío, revisión, rechazo con observación, corrección y reenvío.

@@ -18,7 +18,7 @@ class User(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     name: Mapped[str] = mapped_column(String(150))
-    role: Mapped[str] = mapped_column(String(25))
+    role: Mapped[str | None] = mapped_column(String(25), nullable=True)
     password: Mapped[str] = mapped_column(Text)
     profile: Mapped[str] = mapped_column(Text, default="{}")
     display_name: Mapped[str] = mapped_column(String(80), default="")
@@ -28,8 +28,25 @@ class User(Base):
     google_sub: Mapped[str | None] = mapped_column(
         String(255), nullable=True
     )
+    access_status: Mapped[str] = mapped_column(String(20), default="approved")
+    access_version: Mapped[int] = mapped_column(Integer, default=1)
+    access_name: Mapped[str] = mapped_column(String(150), default="")
+    access_affiliation: Mapped[str] = mapped_column(String(150), default="")
+    access_identifier: Mapped[str] = mapped_column(String(40), default="")
+    access_reason: Mapped[str] = mapped_column(Text, default="")
+    requested_role: Mapped[str | None] = mapped_column(String(25), nullable=True)
+    google_domain: Mapped[str] = mapped_column(String(254), default="")
+    google_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str] = mapped_column(Text, default="")
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    __table_args__ = (Index("unique_login_phone", "login_phone", unique=True), Index("unique_google_sub", "google_sub", unique=True), CheckConstraint("role IN ('estudiante','docente','escolares','administrador','tesoreria','vinculacion','evaluador','auditor')", name="valid_role"))
+    __table_args__ = (
+        Index("unique_login_phone", "login_phone", unique=True),
+        Index("unique_google_sub", "google_sub", unique=True),
+        CheckConstraint("role IN ('estudiante','docente','escolares','administrador','tesoreria','vinculacion','evaluador','auditor')", name="valid_role"),
+        CheckConstraint("access_status IN ('pending','approved','rejected')", name="valid_access_status"),
+        CheckConstraint("(access_status = 'approved' AND role IS NOT NULL) OR (access_status <> 'approved' AND role IS NULL)", name="valid_access_role"),
+    )
 
 
 class Session(Base):

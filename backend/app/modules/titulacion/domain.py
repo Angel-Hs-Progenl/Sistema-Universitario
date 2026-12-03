@@ -64,13 +64,7 @@ EDITABLE = ["borrador", "incompleta", "rechazada"]
 
 def can_review(role, kind):
     doc = next((d for d in DOCUMENTS if d["id"] == kind), None)
-    return bool(
-        doc
-        and (
-            role == doc["area"]
-            or (role == "administrador" and doc["area"] == "escolares")
-        )
-    )
+    return bool(doc and role == doc["area"])
 
 
 def missing_documents(docs, validated=False):

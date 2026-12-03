@@ -48,12 +48,12 @@ export const scholarshipRoutes = (
       path="socioeconomico"
       element={allowed(["estudiante"], <Socioeconomic />)}
     />
-    <Route path="admin-convocatorias" element={allowed(["administrador", "escolares", "evaluador"], <Manage />)} />
-    <Route path="dictamen" element={allowed(["administrador", "escolares", "evaluador"], <Review />)} />
-    <Route path="ordenes-cobro" element={allowed(["administrador", "tesoreria", "escolares", "evaluador", "estudiante", "auditor"], <Orders />)} />
+    <Route path="admin-convocatorias" element={allowed(["administrador", "escolares"], <Manage />)} />
+    <Route path="dictamen" element={allowed(REVIEW, <Review />)} />
+    <Route path="ordenes-cobro" element={allowed(["administrador", "tesoreria"], <Orders />)} />
     <Route
       path="renovacion"
-      element={allowed(["estudiante", "administrador", "escolares", "evaluador"], <Renewals />)}
+      element={allowed(["estudiante", ...REVIEW], <Renewals />)}
     />
     <Route path="dashboard" element={allowed(["administrador", "auditor", "escolares", "evaluador"], <Activity />)} />
   </Route>

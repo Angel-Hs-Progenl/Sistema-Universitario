@@ -162,7 +162,7 @@ export default function Workspace() {
           ? "el estudiante debe adjuntar o corregir el archivo"
           : kind.area === "tesoreria"
             ? "dictamen de Tesorería"
-            : "dictamen de Escolares o Administración",
+            : "dictamen de Escolares",
     };
   });
   const validationBlocked = pendingValidation.length > 0 || !app.clearance;
@@ -492,8 +492,7 @@ export default function Workspace() {
           )}
           {!docsOnly && (
             <>
-              {(student ||
-                ["escolares", "administrador"].includes(user.role)) && (
+              {(student || user.role === "escolares") && (
                 <div className="case-action-bar">
                   <div>
                     <strong>
@@ -552,9 +551,7 @@ export default function Workspace() {
                         student
                           ? EDITABLE.includes(app.status) &&
                             ["enviada", "cancelado"].includes(s)
-                          : ["escolares", "administrador"].includes(
-                              user.role,
-                            ) && s !== "enviada",
+                          : user.role === "escolares" && s !== "enviada",
                       )
                       .map((s) => (
                         <button

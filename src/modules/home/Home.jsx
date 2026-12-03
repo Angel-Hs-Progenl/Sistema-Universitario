@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   UsersRound,
   ChevronRight,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "../../app/Auth";
 import { MODULES, homeShortcuts } from "../../../shared/navigation";
@@ -28,7 +29,9 @@ export default function Home() {
             <article className="home-service" key={m.id}>
               <Link className="home-service-link" to={m.path}>
                 <span className="launcher-icon" aria-hidden="true">
-                  {m.id === "becas" ? (
+                  {m.id === "administracion" ? (
+                    <ShieldCheck size={23} />
+                  ) : m.id === "becas" ? (
                     <Award size={23} />
                   ) : m.id === "evaluacion-docente" ? (
                     <ClipboardCheck size={23} />

@@ -80,7 +80,7 @@ def login(
     if user and PRODUCTION and not institutional_email(user.email):
         user = None
     # Same expensive operation for unknown accounts to reduce timing disclosure.
-    if not user:
+    if not user or user.access_status != "approved" or ":" not in user.password:
         hash_password(body.password)
         raise HTTPException(401, "Cuenta o contraseña incorrectas.")
     if not verify_password(body.password, user.password):
@@ -166,7 +166,7 @@ def forgot(
 ):
     rate_limit(request, "forgot", 5)
     user = db.scalar(select(User).where(User.email == body.email.strip().lower()))
-    if user:
+    if user and user.access_status == "approved" and ":" in user.password:
         raw = secrets.token_hex(32)
         db.execute(delete(Reset).where(Reset.user_id == user.id))
         db.add(
@@ -191,6 +191,7 @@ def reset(body: ResetPassword, request: Request, db: DBSession = Depends(get_db)
     user.password = hash_password(body.password)
     db.execute(delete(Session).where(Session.user_id == user.id))
     db.delete(entry)
+    db.add(AccountEvent(user_id=user.id, actor_id=user.id, action="Contraseña restablecida"))
     db.commit()
     return {"message": "Contraseña actualizada. Ya puedes iniciar sesión."}
 
@@ -221,6 +222,7 @@ def profile(body: Profile, user=Depends(current_user), db: DBSession = Depends(g
         raise HTTPException(422, "Verifica los años de tu generación.")
     user.name = values.pop("name").strip()
     user.profile = json.dumps(values, ensure_ascii=False)
+    db.add(AccountEvent(user_id=user.id, actor_id=user.id, action="Perfil académico actualizado"))
     db.commit()
     return public_user(user)
 

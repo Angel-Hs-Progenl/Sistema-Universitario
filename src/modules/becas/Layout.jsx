@@ -20,10 +20,15 @@ export default function BecasLayout() {
     links = [
       ["/becas", "Catálogo"],
       ["/becas/admin-convocatorias", "Convocatorias y reglas"],
-      ["/becas/dictamen", "Dictaminación y revisión"],
+      ["/becas/dictamen", "Dictaminación"],
       ["/becas/renovacion", "Renovaciones"],
-      ["/becas/ordenes-cobro", "Órdenes de cobro (Copia)"],
-      ["/becas/dashboard", "Gráficas y reportes"],
+      ["/becas/dashboard", "Padrón y estadísticas"],
+    ];
+  } else if (role === "evaluador") {
+    links = [
+      ["/becas", "Catálogo"],
+      ["/becas/dictamen", "Panel de Dictaminación"],
+      ["/becas/renovacion", "Resolución de Renovaciones"],
     ];
   } else if (role === "tesoreria") {
     links = [

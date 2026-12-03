@@ -136,10 +136,23 @@ export const MODULES = [
       administrador: "Preparar coevaluaciones",
     },
   },
+  {
+    id: "administracion",
+    path: "/administracion",
+    name: "Acceso y roles",
+    shortName: "Accesos",
+    area: "Administración del portal",
+    description: "Revisa solicitudes de acceso y asigna roles a las cuentas verificadas.",
+    roles: ["administrador"],
+    pages: {},
+    actions: { administrador: "Revisar usuarios" },
+  },
 ];
 
 export function moduleLinks(module, role) {
   if (!MODULES.find((m) => m.id === module)?.roles.includes(role)) return [];
+  if (module === "administracion")
+    return [["/administracion", "Solicitudes y usuarios"]];
   if (module === "becas") {
     if (role === "estudiante")
       return [
@@ -214,6 +227,8 @@ return [
 
 export function homeShortcuts(role) {
   const shortcuts = [];
+  if (role === "administrador")
+    shortcuts.push({ path: "/administracion", label: "Revisar solicitudes de acceso" });
   if (MODULES[0].roles.includes(role))
     shortcuts.push({
       path: "/titulacion",
@@ -291,6 +306,7 @@ export function breadcrumbsFor(pathname, authenticated, entityLabel) {
     "/privacidad": "Privacidad",
     "/notificaciones": "Notificaciones",
     "/cuenta": "Mi cuenta",
+    "/solicitar-acceso": "Solicitud de acceso",
   };
   if (pages[path]) return [root, { label: pages[path] }];
   const module = MODULES.find(

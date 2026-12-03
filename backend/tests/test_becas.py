@@ -218,6 +218,7 @@ def test_becas_full_flow(clients):
             "validation_status": "validado",
             "validation_notes": "Comprobantes de ingresos cotejados conforme.",
             "verified_score": 85.0,
+            "updated_at": student.get("/api/v1/becas/socioeconomico").json()["updated_at"],
         },
     )
     # If student client has id
