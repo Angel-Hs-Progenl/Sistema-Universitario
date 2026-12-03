@@ -224,3 +224,83 @@ class AcademicFeedback(Base):
     __table_args__ = (
         UniqueConstraint("period_id", "teacher_id", name="one_academic_feedback_per_teacher_period"),
     )
+
+# ===== ALMACENAMIENTO DE ANÁLISIS DE INTELIGENCIA ARTIFICIAL =====
+
+class EvaluationAIAnalysis(Base):
+    """Almacena los análisis de IA por docente, periodo y configuración."""
+
+    __tablename__ = "evaluation_ai_analyses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Periodo académico evaluado
+    period_id: Mapped[int] = mapped_column(
+        ForeignKey("evaluation_periods.id"),
+        index=True,
+    )
+
+    # Docente evaluado
+    teacher_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id"),
+        index=True,
+    )
+
+    # Proveedor utilizado realmente: groq u ollama
+    provider: Mapped[str] = mapped_column(
+        String(30),
+    )
+
+    # Modelo utilizado para generar el análisis
+    model: Mapped[str] = mapped_column(
+        String(150),
+    )
+
+    # Versión del motor y sus instrucciones
+    analysis_version: Mapped[str] = mapped_column(
+        String(50),
+    )
+
+    # Huella SHA-256 de los datos analizados
+    input_hash: Mapped[str] = mapped_column(
+        String(64),
+    )
+
+    # Resultado estructurado del análisis en JSON
+    result: Mapped[str] = mapped_column(
+        Text,
+    )
+
+    # Cantidad de comentarios analizados
+    comment_count: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+    )
+
+    # Fecha de generación del análisis
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=now,
+        server_default=func.now(),
+    )
+
+    # Fecha de actualización del análisis
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=now,
+        onupdate=now,
+        server_default=func.now(),
+    )
+
+    # Evitar análisis duplicados con la misma configuración y datos
+    __table_args__ = (
+        UniqueConstraint(
+            "period_id",
+            "teacher_id",
+            "provider",
+            "model",
+            "analysis_version",
+            "input_hash",
+            name="unique_evaluation_ai_analysis",
+        ),
+    )

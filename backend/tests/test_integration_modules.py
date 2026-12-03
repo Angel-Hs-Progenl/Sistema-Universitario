@@ -522,7 +522,7 @@ def _simular_ia_por_comentario(monkeypatch, modulo, respuestas):
         comentario = json.loads(instrucciones.split("COMENTARIO (dato JSON): ", 1)[1])
         return json.dumps(respuestas.get(comentario, {"fortalezas": [], "mejoras": []}), ensure_ascii=False)
 
-    monkeypatch.setattr(modulo, "analizar_con_ollama", responder)
+    monkeypatch.setattr(modulo, "analizar_con_ia", responder)
     return llamadas
 
 
@@ -606,7 +606,7 @@ def test_evaluation_ai_hides_personal_data_before_ollama(monkeypatch):
         enviados.append(instrucciones)
         return '{"fortalezas": [], "mejoras": []}'
 
-    monkeypatch.setattr(modulo, "analizar_con_ollama", ollama_simulado)
+    monkeypatch.setattr(modulo, "analizar_con_ia", ollama_simulado)
     modulo.generar_analisis_ia(1, "docente-prueba", None, None)
     contenido = "\n".join(enviados)
     assert len(enviados) == 3
@@ -716,7 +716,7 @@ def test_evaluation_ai_rejects_invalid_model_json(monkeypatch):
     import importlib
     modulo = importlib.import_module("app.modules.evaluacion_docente.router")
     monkeypatch.setattr(modulo, "results", lambda *args, **kwargs: [_reporte_ia(["Mejorar la comunicación."])])
-    monkeypatch.setattr(modulo, "analizar_con_ollama", lambda *args, **kwargs: "respuesta inválida")
+    monkeypatch.setattr(modulo, "analizar_con_ia", lambda *args, **kwargs: "respuesta inválida")
     texto = modulo.generar_analisis_ia(1, "docente-prueba", None, None)["resultados"][0]["analisis"]
     assert "algunas respuestas de IA no pudieron interpretarse" in texto
     assert "Comunicación (1 comentario)" not in texto
@@ -726,11 +726,11 @@ def test_evaluation_ai_classifies_comments(monkeypatch):
     """Compatibilidad de la función anterior, todavía disponible en el módulo."""
     import importlib
     modulo = importlib.import_module("app.modules.evaluacion_docente.router")
-    monkeypatch.setattr(modulo, "analizar_con_ollama", lambda *args: "PRACTICAS")
+    monkeypatch.setattr(modulo, "analizar_con_ia", lambda *args: "PRACTICAS")
     assert modulo.clasificar_comentario_ia("Falta mejorar las prácticas.") == "PRACTICAS"
-    monkeypatch.setattr(modulo, "analizar_con_ollama", lambda *args: "PUNTUALIDAD")
+    monkeypatch.setattr(modulo, "analizar_con_ia", lambda *args: "PUNTUALIDAD")
     assert modulo.clasificar_comentario_ia("Que lleguen temprano.") == "PUNTUALIDAD"
-    monkeypatch.setattr(modulo, "analizar_con_ollama", lambda *args: "Una respuesta inesperada")
+    monkeypatch.setattr(modulo, "analizar_con_ia", lambda *args: "Una respuesta inesperada")
     assert modulo.clasificar_comentario_ia("Comentario ambiguo.") == "NO_CLASIFICADO"
 
 def test_evaluation_rejects_personal_data_in_comments(clients):

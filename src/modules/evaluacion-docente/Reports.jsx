@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Download, Printer } from "lucide-react";
 import { useAuth } from "../../app/Auth";
@@ -78,6 +78,74 @@ function QuantitativeDiagnosis({ report }) {
     </section>
   );
 }
+// Los análisis se identifican por periodo, versión y docente.
+function analysisKey(period, teacherId) {
+  return JSON.stringify([String(period.id), period.version ?? null, String(teacherId)]);
+}
+
+function CommentAnalysis({ analysis, comments, admin }) {
+  const reviewed = Array.isArray(comments) ? comments : [];
+  const samples = Array.isArray(analysis?.comentarios_representativos)
+    ? [...new Set(analysis.comentarios_representativos.filter(
+        (comment) => typeof comment === "string" && comment.trim()
+      ))].slice(0, 5)
+    : [];
+  const lines = typeof analysis?.analisis === "string" ? analysis.analisis.split("\n") : [];
+  const get = (title) => lines.find((line) => line.startsWith(title))?.slice(title.length).trim() || "";
+  const topics = [
+    ["Fortalezas mencionadas:", "Fortalezas identificadas"],
+    ["Áreas de oportunidad:", "Áreas de oportunidad"],
+    ["Temas recurrentes:", "Temas recurrentes"],
+    ["Recomendaciones sugeridas:", "Recomendaciones identificadas"],
+  ];
+
+  return (
+    <section className="work-section">
+      <h3>Análisis de comentarios</h3>
+      {analysis ? (
+        <>
+          <dl className="work-meta">
+            <div><dt>Comentarios incluidos en el análisis</dt><dd>{analysis.total_comentarios_analizados ?? "No disponible"}</dd></div>
+            <div><dt>Respuestas de IA interpretadas</dt><dd>{analysis.respuestas_validas ?? "No disponible"}</dd></div>
+            <div><dt>Comentarios representativos</dt><dd>{samples.length}</dd></div>
+          </dl>
+          {analysis.analisis_completo === false && (
+            <p className="work-note">Análisis parcial: algunas respuestas de IA no pudieron interpretarse.</p>
+          )}
+          {analysis.guardado && (
+            <p className="work-help">Análisis guardado · {analysis.provider} / {analysis.model}
+              {analysis.generated_at ? ` · ${new Date(analysis.generated_at).toLocaleString("es-MX")}` : ""}
+            </p>
+          )}
+          <h4>Resumen ejecutivo</h4>
+          <p>{analysis.resumen_ejecutivo || "El servicio no devolvió un resumen ejecutivo."}</p>
+          {topics.map(([prefix, title]) => {
+            const value = get(prefix);
+            return value && <p key={prefix}><strong>{title}:</strong> {value}</p>;
+          })}
+          <h4>Comentarios representativos</h4>
+          {samples.length ? samples.map((comment) => (
+            <blockquote className="work-comment" key={comment}>{comment}</blockquote>
+          )) : <p className="work-help">No se identificaron comentarios representativos verificables.</p>}
+          <p className="work-help">Análisis asistido por IA basado en comentarios revisados. Requiere revisión humana.</p>
+        </>
+      ) : (
+        <p className="work-help">{reviewed.length
+          ? "Selecciona Analizar con IA para generar el resumen y los comentarios representativos."
+          : "No hay comentarios publicados para este informe."}</p>
+      )}
+      {admin && reviewed.length > 0 && (
+        <details className="no-print">
+          <summary className="text-link">Consultar todos los comentarios revisados ({reviewed.length})</summary>
+          {reviewed.map((comment, index) => (
+            <blockquote className="work-comment" key={index}>{comment}</blockquote>
+          ))}
+        </details>
+      )}
+    </section>
+  );
+}
+
 export function Results() {
   const { user } = useAuth(),
     admin = user.role === "administrador",
@@ -87,7 +155,14 @@ export function Results() {
   const id = selection || params.get("periodo") || periods.data?.[0]?.id || "";
   const [analisisIA, setAnalisisIA] = useState({});
   const [cargandoIA, setCargandoIA] = useState(null);
-  const [errorIA, setErrorIA] = useState("");
+  const [errorIA, setErrorIA] = useState(null);
+  const [loteIA, setLoteIA] = useState(null);
+  const loteControl = useRef(null);
+  const [loteActivo, setLoteActivo] = useState(false);
+  useEffect(() => () => {
+    if (loteControl.current) loteControl.current.detener = true;
+  }, []);
+
   const [teacherFilter, setTeacherFilter] = useState("");
   const period = periods.data?.find((p) => String(p.id) === String(id));
   const visible = period && (admin || period.status === "publicado");
@@ -107,28 +182,115 @@ export function Results() {
         : Promise.resolve([]),
     [id, visible],
   );
-  async function analizarDocente(teacherId) {
-    setCargandoIA(teacherId);
-    setErrorIA("");
+  const guardadosIA = useAsync(
+    () => visible && period?.status === "publicado"
+      ? api(`${BASE}/analisis-ia?period_id=${encodeURIComponent(id)}`)
+      : Promise.resolve(null),
+    [id, visible, period?.version, period?.status],
+  );
+  function analisisDocente(teacherId) {
+    const key = analysisKey(period, teacherId);
+    if (Object.prototype.hasOwnProperty.call(analisisIA, key)) return analisisIA[key] || undefined;
+    if (String(guardadosIA.data?.period_id) !== String(id)) return undefined;
+    return guardadosIA.data?.resultados?.find(
+      (item) => String(item.teacher_id) === String(teacherId)
+    );
+  }
+  async function analizarDocente(teacherId, regenerar = false) {
+    if (!period || cargandoIA !== null || loteControl.current) return;
+    const key = analysisKey(period, teacherId);
+    setCargandoIA(key);
+    setErrorIA(null);
     try {
       const respuesta = await api(
-        `${BASE}/analisis-ia?period_id=${encodeURIComponent(id)}&teacher_id=${encodeURIComponent(teacherId)}`,
+        `${BASE}/analisis-ia?period_id=${encodeURIComponent(id)}&teacher_id=${encodeURIComponent(teacherId)}${regenerar ? "&regenerar=true" : ""}`,
         { method: "POST" }
       );
-      const resultado = respuesta.resultados?.[0];
+      const resultado = respuesta.resultados?.find(
+        (item) => String(item.teacher_id) === String(teacherId)
+      );
       if (!resultado) {
         throw new Error("No se recibió un análisis de la IA.");
       }
       setAnalisisIA((anteriores) => ({
         ...anteriores,
-        [teacherId]: resultado.analisis,
+        [key]: resultado,
       }));
     } catch (error) {
-      setErrorIA(error.message || "No se pudo generar el análisis.");
+      setErrorIA({ key, message: error.message || "No se pudo generar el análisis." });
     } finally {
       setCargandoIA(null);
     }
   }
+  async function analizarTodos() {
+    if (!admin || period?.status !== "publicado" || cargandoIA !== null || loteControl.current) return;
+    const control = { detener: false };
+    loteControl.current = control;
+    setLoteActivo(true);
+    setErrorIA(null);
+    const periodoLote = period;
+    const url = `${BASE}/analisis-ia/lote?period_id=${encodeURIComponent(periodoLote.id)}`;
+    let avance = { periodId: String(periodoLote.id), total: 0, guardados: 0,
+      obtenidos: 0, omitidos: 0, fallos: [], actual: "", mensaje: "Consultando análisis vigentes..." };
+    const publicar = (cambios) => {
+      avance = { ...avance, ...cambios };
+      setLoteIA(avance);
+    };
+    const guardarEnVista = (resultados) => {
+      setAnalisisIA((anteriores) => {
+        const siguientes = { ...anteriores };
+        for (const resultado of resultados) {
+          siguientes[analysisKey(periodoLote, resultado.teacher_id)] = resultado;
+        }
+        return siguientes;
+      });
+    };
+    publicar({});
+    try {
+      const plan = await api(url);
+      if (String(plan.period_id) !== String(periodoLote.id) || !Array.isArray(plan.docentes)) {
+        throw new Error("No se recibió un plan válido.");
+      }
+      const guardados = plan.docentes.filter((d) => d.estado === "guardado");
+      const pendientes = plan.docentes.filter((d) => d.estado === "pendiente");
+      const omitidos = plan.docentes.filter((d) => d.estado === "no_disponible");
+      // El plan del servidor, no el filtro visual, decide qué docentes procesar.
+      guardarEnVista(guardados.map((d) => d.resultado));
+      setAnalisisIA((anteriores) => {
+        const siguientes = { ...anteriores };
+        for (const d of [...pendientes, ...omitidos]) siguientes[analysisKey(periodoLote, d.teacher_id)] = null;
+        return siguientes;
+      });
+      publicar({ total: guardados.length + pendientes.length, guardados: guardados.length,
+        omitidos: omitidos.length, mensaje: "Procesando docentes..." });
+      for (const docente of pendientes) {
+        if (control.detener) break;
+        publicar({ actual: docente.teacher_name });
+        try {
+          const respuesta = await api(`${url}&teacher_id=${encodeURIComponent(docente.teacher_id)}`, { method: "POST" });
+          const resultado = respuesta.resultado;
+          if (String(respuesta.period_id) !== String(periodoLote.id) ||
+              String(resultado?.teacher_id) !== String(docente.teacher_id) || resultado?.guardado !== true) {
+            throw new Error("No se recibió un análisis guardado.");
+          }
+          guardarEnVista([resultado]);
+          publicar({ obtenidos: avance.obtenidos + 1 });
+        } catch (error) {
+          publicar({ fallos: [...avance.fallos, { id: docente.teacher_id, nombre: docente.teacher_name,
+            mensaje: error.message || "No se pudo obtener el análisis." }] });
+        }
+      }
+      publicar({ actual: "", mensaje: control.detener ? "Procesamiento pausado. Puedes reanudarlo."
+        : avance.fallos.length ? "Proceso terminado con pendientes por reintentar." : "Procesamiento finalizado." });
+    } catch (error) {
+      publicar({ actual: "", mensaje: error.message || "No se pudo iniciar el procesamiento." });
+    } finally {
+      loteControl.current = null;
+      setLoteActivo(false);
+    }
+  }
+
+  const loteVisible = loteIA && loteIA.periodId === String(id) ? loteIA : null;
   return (
     <>
       <img
@@ -186,8 +348,10 @@ export function Results() {
           <Field
             as="select"
             label="Periodo de evaluación"
+            disabled={loteActivo || cargandoIA !== null}
             value={id}
-            onChange={(e) => { setTeacherFilter(""); setSelection(e.target.value); }}          >
+            onChange={(e) => { setTeacherFilter(""); setSelection(e.target.value); }}
+          >
             {periods.data?.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
@@ -222,6 +386,43 @@ export function Results() {
             </Status>
           )}
         </div>
+        {admin && period?.status === "publicado" && (
+          <section className="work-section no-print">
+            <h3>Procesamiento de análisis de IA</h3>
+            <p className="work-help">Se incluyen todos los docentes del periodo, independientemente del filtro. Se reutilizan los análisis vigentes y se respeta el mínimo de participantes.</p>
+            <div className="work-actions">
+              <button type="button" className="button button-primary"
+                disabled={loteActivo || cargandoIA !== null}
+                onClick={analizarTodos}>
+                {loteActivo ? "Procesando docentes..." : loteVisible ? "Reanudar / reintentar pendientes" : "Analizar todos los docentes"}
+              </button>
+              {loteActivo && <button type="button" className="button button-secondary"
+                onClick={() => { if (loteControl.current) loteControl.current.detener = true; }}>
+                Pausar después del docente actual
+              </button>}
+            </div>
+            {loteVisible && (
+              <div aria-live="polite">
+                <p className="work-help">{loteVisible.mensaje}</p>
+                {loteVisible.actual && <p>Docente actual: {loteVisible.actual}</p>}
+                <progress aria-label="Avance de análisis guardados" max={Math.max(1, loteVisible.total)}
+                  value={loteVisible.guardados + loteVisible.obtenidos} />
+                <dl className="work-meta">
+                  <div><dt>Docentes elegibles</dt><dd>{loteVisible.total}</dd></div>
+                  <div><dt>Recuperados al iniciar</dt><dd>{loteVisible.guardados}</dd></div>
+                  <div><dt>Resueltos durante el proceso</dt><dd>{loteVisible.obtenidos}</dd></div>
+                  <div><dt>Sin resultados suficientes</dt><dd>{loteVisible.omitidos}</dd></div>
+                  <div><dt>Pendientes (incluye fallidos)</dt><dd>{loteVisible.total - loteVisible.guardados - loteVisible.obtenidos}</dd></div>
+                  <div><dt>Fallidos</dt><dd>{loteVisible.fallos.length}</dd></div>
+                </dl>
+                {loteVisible.fallos.length > 0 && <ul>{loteVisible.fallos.map((f) => (
+                  <li key={f.id}>{f.nombre}: {f.mensaje}</li>
+                ))}</ul>}
+              </div>
+            )}
+            <p className="work-help">Mantén abierta esta página durante el proceso. Los análisis guardados se conservan si sales o recargas.</p>
+          </section>
+        )}
         {!visible ? (
           <Empty title="Resultados pendientes de publicación">
             El área responsable debe cerrar la recepción, revisar los
@@ -318,20 +519,7 @@ export function Results() {
                     <div>
                       <dt>Nivel de desempeño</dt>
                       <dd>
-                        <span
-                          className="performance-level"
-                          style={{
-                            "--performance-color":
-                              report.performance?.color || "var(--muted)",
-                          }}
-                        >
-                          <span
-                            className="performance-indicator"
-                            aria-hidden="true"
-                          />
-
-                          {report.performance?.label || "Sin clasificación"}
-                        </span>
+                        <PerformanceLevel performance={report.performance} />
                       </dd>
                     </div>
                     </dl>
@@ -444,87 +632,33 @@ export function Results() {
                         </div>
                       ))}
                     </div>
-                    <div className="work-actions">
+                    <div className="work-actions no-print">
                       <button
                         type="button"
                         className="button button-secondary"
-                        disabled={cargandoIA !== null}
+                        disabled={cargandoIA !== null || loteActivo}
                         onClick={() => analizarDocente(report.teacher_id)}
                       >
-                        {cargandoIA === report.teacher_id
+                        {cargandoIA === analysisKey(period, report.teacher_id)
                           ? "Analizando con IA..."
-                          : "Analizar con IA"}
+                          : analisisDocente(report.teacher_id)?.guardado ? "Consultar análisis" : "Analizar con IA"}
                       </button>
-                    </div>
-                    {analisisIA[report.teacher_id] && (
-                      <section className="work-section">
-                        <h3>Resumen de evaluación docente</h3>
-                        {(() => {
-                          const lineas = analisisIA[report.teacher_id].split("\n");
-                          const obtener = (titulo) => {
-                            const linea = lineas.find((l) => l.startsWith(titulo));
-                            return linea ? linea.slice(titulo.length).trim() : "";
-                          };
-                          const fortalezas = obtener("Fortalezas mencionadas:");
-                          const mejoras = obtener("Áreas de oportunidad:");
-                          const recurrentes = obtener("Temas recurrentes:");
-                          const recomendaciones = obtener("Recomendaciones sugeridas:");
-                          return (
-                            <div>
-                              {fortalezas && (
-                                <p>
-                                  <strong>Valoración positiva:</strong> {fortalezas}
-                                </p>
-                              )}
-                              {mejoras && (
-                                <p>
-                                  <strong>Áreas de mejora:</strong> {mejoras}
-                                </p>
-                              )}
-                              {recurrentes && (
-                                <p>
-                                  <strong>Temas recurrentes:</strong> {recurrentes}
-                                </p>
-                              )}
-                              {recomendaciones && (
-                                <div>
-                                  <p>
-                                    <strong>Recomendaciones sugeridas por IA:</strong>
-                                  </p>
-                                  <ul>
-                                    {recomendaciones.split("; ").map((recomendacion, i) => (
-                                      <li key={i}>{recomendacion}</li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              )}
-                              <p className="work-help">
-                                Análisis asistido por IA. Requiere revisión humana.
-                              </p>
-                            </div>
-                          );
-                        })()}
-                      </section>
-                    )}
-                    {errorIA && (
-                      <p role="alert" className="work-help">
-                        {errorIA}
-                      </p>
-                    )}
-                    <section className="work-section">
-                      <h3>Comentarios revisados</h3>
-                      {report.comments.length ? (
-                        report.comments.map((comment, i) => (
-                          <blockquote className="work-comment" key={i}>
-                            {comment}
-                          </blockquote>
-                        ))
-                      ) : (
-                        <p className="work-help">
-                          No hay comentarios publicados para este informe.
-                        </p>
+                      {admin && report.published && analisisDocente(report.teacher_id)?.guardado && (
+                        <button type="button" className="button button-secondary"
+                          disabled={cargandoIA !== null || loteActivo}
+                          onClick={() => analizarDocente(report.teacher_id, true)}>
+                          Regenerar análisis
+                        </button>
                       )}
-                    </section>
+                    </div>
+                    {errorIA?.key === analysisKey(period, report.teacher_id) && (
+                      <p role="alert" className="work-help no-print">{errorIA.message}</p>
+                    )}
+                    <CommentAnalysis
+                      analysis={analisisDocente(report.teacher_id)}
+                      comments={report.comments}
+                      admin={admin}
+                    />
                     <section className="work-section">
                       <h3>Retroalimentación de Dirección Académica</h3>
                       {admin && report.available && !feedbacks.data?.some(
@@ -590,8 +724,7 @@ export function Results() {
                       })()}
                     </section>
                     <section className="work-section">
-                      <h3>Plan de acción
-                      </h3>
+                      <h3>Plan de acción</h3>
                       {admin && (
                         <div className="work-actions no-print">
                           <Link
@@ -621,7 +754,8 @@ export function Results() {
                         return (
                           <div>
                             <p><strong>Acción de mejora:</strong> {plan.action}</p>
-                            <p><strong>Evidencia esperada:</strong> {plan.evidence || "No registrada"}</p>
+                            <p><strong>Evidencia esperada:</strong> {plan.expected_evidence || "No registrada"}</p>
+                            <p><strong>Evidencia entregada:</strong> {plan.evidence || "No registrada"}</p>
                             <p><strong>Fecha de cumplimiento:</strong> {new Date(plan.due_date).toLocaleDateString("es-MX", { timeZone: "UTC" })}</p>
                             <p><strong>Estado:</strong> {plan.status}</p>
                           </div>
