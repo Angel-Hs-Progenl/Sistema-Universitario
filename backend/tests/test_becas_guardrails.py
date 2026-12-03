@@ -112,8 +112,13 @@ def test_dictamen_requires_version_status_gpa_and_capacity(clients):
     assert admin.put(f"{BASE}/convocatorias/{call_id}", json={"slots": 0}).status_code == 422
     assert admin.put(f"{BASE}/convocatorias/{call_id}", json={"slots": 1}).status_code == 200
 
-    high_call = create_call(admin, min_gpa=9.5)
+    high_call = create_call(admin, min_gpa=8.5)
     low_app = create_application(clients["estudiante"], high_call, gpa=8.5)
+    assert admin.put(f"{BASE}/convocatorias/{high_call}", json={"min_gpa": 9.5}).status_code == 200
+    assert clients["otro"].post(f"{BASE}/solicitudes", json={
+        "call_id": high_call, "gpa": 8.5, "academic_term": "3°",
+        "major": "Desarrollo de Software Multiplataforma",
+    }).status_code == 400
     low_version = validate_required_document(clients["estudiante"], reviewer, low_app)
     assert reviewer.post(f"{BASE}/solicitudes/{low_app}/dictamen", json={
         **decision, "version": low_version,
@@ -146,6 +151,22 @@ def test_validated_or_resolved_documents_cannot_be_replaced(clients):
     })
     assert approved.status_code == 200, approved.text
     assert upload(b"%PDF-1.4\nCuarta prueba").status_code == 409
+
+
+def test_document_size_matches_published_limits(clients):
+    student = clients["estudiante"]
+    app_id = create_application(student, create_call(clients["administrador"]))
+    url = f"{BASE}/solicitudes/{app_id}/documentos"
+    medium_pdf = b"%PDF-1.4\n" + b"x" * (7 * 1024 * 1024)
+    accepted = student.post(url, data={"kind": "kardex"}, files={
+        "file": ("kardex.pdf", medium_pdf, "application/pdf"),
+    })
+    assert accepted.status_code == 200, accepted.text
+    too_large = b"%PDF-1.4\n" + b"x" * (10 * 1024 * 1024)
+    rejected = student.post(url, data={"kind": "kardex"}, files={
+        "file": ("kardex.pdf", too_large, "application/pdf"),
+    })
+    assert rejected.status_code == 413
 
 
 def validate_required_document_after_replacement(reviewer, app_id):
@@ -186,6 +207,8 @@ def test_editing_socioeconomic_data_invalidates_previous_review(clients):
     reviewer = clients["evaluador"]
     payload = {"monthly_income": 3000, "monthly_expenses": 2500, "dependents_count": 2}
     assert student.post(f"{BASE}/socioeconomico", json=payload).status_code == 200
+    app_id = create_application(student, create_call(clients["administrador"]))
+    previous = student.get(f"{BASE}/solicitudes/{app_id}").json()
     # El identificador se obtiene de la sesión del estudiante, sin datos personales reales.
     user_id = student.get("/api/v1/auth/me").json()["user"]["id"]
     reviewed = reviewer.post(f"{BASE}/socioeconomico/validar", json={
@@ -193,10 +216,21 @@ def test_editing_socioeconomic_data_invalidates_previous_review(clients):
         "validation_status": "validado",
         "validation_notes": "Comprobantes ficticios revisados.",
         "verified_score": 80,
+        "updated_at": student.get(f"{BASE}/socioeconomico").json()["updated_at"],
     })
     assert reviewed.status_code == 200, reviewed.text
+    old_updated_at = student.get(f"{BASE}/socioeconomico").json()["updated_at"]
     payload["monthly_income"] = 4000
     assert student.post(f"{BASE}/socioeconomico", json=payload).status_code == 200
+    stale_review = reviewer.post(f"{BASE}/socioeconomico/validar", json={
+        "user_id": user_id,
+        "validation_status": "validado",
+        "updated_at": old_updated_at,
+    })
+    assert stale_review.status_code == 409
     current = reviewer.get(f"{BASE}/socioeconomico?user_id={user_id}").json()
     assert current["validation_status"] == "pendiente"
     assert current["verified_score"] is None
+    application = student.get(f"{BASE}/solicitudes/{app_id}").json()
+    assert application["version"] == previous["version"] + 1
+    assert application["socioeconomic_score"] == current["vulnerability_score"]

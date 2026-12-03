@@ -128,6 +128,7 @@ export default function PanelDictaminacion() {
           validation_status: socioStatus,
           validation_notes: socioNotes,
           verified_score: socioScoreVal ? parseFloat(socioScoreVal) : undefined,
+          updated_at: appDetail.socioeconomic.updated_at,
         },
       });
       setSocioMsg("Validación socioeconómica registrada exitosamente.");

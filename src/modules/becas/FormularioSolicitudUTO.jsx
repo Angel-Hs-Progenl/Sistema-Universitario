@@ -152,12 +152,8 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
       return "Selecciona el sistema de estudios.";
     }
 
-    if (call.modalidad === "academica" && numericGpa < 9.70) {
-      return "La Beca Académica requiere un promedio mínimo de 9.70 en el cuatrimestre anterior evaluado.";
-    }
-
-    if (call.modalidad === "escasos_recursos" && numericGpa < 8.50) {
-      return "La Beca de Escasos Recursos Económicos requiere un promedio mínimo de 8.50.";
+    if (numericGpa < call.min_gpa) {
+      return `La convocatoria requiere un promedio mínimo de ${Number(call.min_gpa).toFixed(2)}.`;
     }
 
     if (!fileNoAdeudo) {
@@ -464,13 +460,7 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
               placeholder="Ej. 9.75"
               value={gpa}
               onChange={(e) => setGpa(e.target.value)}
-              hint={
-                call.modalidad === "academica"
-                  ? "Mínimo 9.70 para Beca Académica (10.00 para exención total)"
-                  : call.modalidad === "escasos_recursos"
-                  ? "Mínimo 8.50 para Escasos Recursos Económicos"
-                  : "Promedio del periodo inmediato anterior"
-              }
+              hint={`Mínimo de esta convocatoria: ${Number(call.min_gpa).toFixed(2)}`}
             />
             <div className="field">
               <label>Cuatrimestre a cursar *</label>
@@ -575,7 +565,7 @@ export default function FormularioSolicitudUTO({ call, user, onSuccess, onCancel
           {call.modalidad === "academica" && (
             <div style={{ background: "var(--canvas)", padding: "14px", borderRadius: "var(--radius)", border: "1px solid var(--line)" }}>
               <label style={{ display: "block", fontWeight: "700", marginBottom: "4px" }}>
-                Kárdex oficial o constancia de calificaciones (Promedio ≥ 9.70) *
+                Kárdex oficial o constancia de calificaciones *
               </label>
               <p style={{ margin: "0 0 8px 0", fontSize: "0.75rem", color: "var(--muted)" }}>
                 Formato PDF oficial expedido por Servicios Escolares (máx. 10 MB).

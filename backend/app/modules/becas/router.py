@@ -483,11 +483,8 @@ def create_application(
     if call.modalidad == "alimenticia" and system_norm != "presencial":
         raise HTTPException(400, "La Beca Alimenticia es exclusiva para el sistema presencial escolarizado de tiempo completo.")
 
-    if call.modalidad == "academica" and payload.gpa < 9.7 and call.min_gpa >= 9.7:
-        raise HTTPException(400, "La Beca Académica requiere un promedio mínimo de 9.70 en el cuatrimestre anterior evaluado.")
-
-    if call.modalidad == "escasos_recursos" and payload.gpa < 8.5 and call.min_gpa >= 8.5:
-        raise HTTPException(400, "La Beca de Escasos Recursos Económicos requiere un promedio mínimo de 8.50.")
+    if payload.gpa < call.min_gpa:
+        raise HTTPException(400, "El promedio no alcanza el mínimo de la convocatoria.")
 
     # Check if student already applied to this call
     existing = db.scalar(
@@ -615,6 +612,7 @@ def get_application_detail(
             "validation_status": socio.validation_status if socio else "pendiente",
             "validation_notes": socio.validation_notes if socio else "",
             "verified_score": socio.verified_score if socio else None,
+            "updated_at": socio.updated_at.isoformat() if socio else None,
         } if socio else None,
         "bank_name": app.bank_name,
         "bank_clabe": app.bank_clabe,
@@ -971,7 +969,9 @@ def save_socioeconomic(
         housing_type=payload.housing_type,
     )
 
-    socio = db.scalar(select(ScholarshipSocioeconomic).where(ScholarshipSocioeconomic.user_id == user.id))
+    socio = db.scalar(select(ScholarshipSocioeconomic).where(
+        ScholarshipSocioeconomic.user_id == user.id,
+    ).with_for_update())
     if socio:
         socio.monthly_income = payload.monthly_income
         socio.monthly_expenses = payload.monthly_expenses
@@ -1688,7 +1688,8 @@ class ValidateSocioPayload(BaseModel):
     user_id: str
     validation_status: str  # "validado" o "observado"
     validation_notes: str = ""
-    verified_score: float | None = None
+    verified_score: float | None = PydField(default=None, ge=0, le=100)
+    updated_at: datetime
 
 
 @router.post("/socioeconomico/validar")
@@ -1701,10 +1702,14 @@ def validate_socioeconomic(
     """Personal de Trabajo Social o Evaluador valida el perfil socioeconómico de un estudiante."""
     require_role(user, "administrador", "evaluador", "escolares")
     socio = db.scalar(
-        select(ScholarshipSocioeconomic).where(ScholarshipSocioeconomic.user_id == payload.user_id)
+        select(ScholarshipSocioeconomic).where(
+            ScholarshipSocioeconomic.user_id == payload.user_id,
+        ).with_for_update()
     )
     if not socio:
         raise HTTPException(404, "Estudio socioeconómico no encontrado para este usuario.")
+    if utc(socio.updated_at) != utc(payload.updated_at):
+        raise HTTPException(409, "El estudio cambió. Recarga antes de validar.")
 
     if payload.validation_status not in ("validado", "observado"):
         raise HTTPException(400, "Estado de validación no válido. Usa 'validado' u 'observado'.")
@@ -1712,8 +1717,11 @@ def validate_socioeconomic(
     socio.validation_status = payload.validation_status
     socio.verified_by_user_id = user.id
     socio.validation_notes = payload.validation_notes
-    if payload.verified_score is not None:
-        socio.verified_score = float(payload.verified_score)
+    socio.verified_score = (
+        float(payload.verified_score)
+        if payload.validation_status == "validado" and payload.verified_score is not None
+        else None
+    )
     socio.updated_at = now()
 
     target_user = db.get(User, payload.user_id)
