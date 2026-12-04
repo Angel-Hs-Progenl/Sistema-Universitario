@@ -23,6 +23,18 @@ Los comandos de arriba son específicos del entorno preparado; para otros equipo
 
 ## Cuentas de desarrollo
 
+### Presentación local desde cero
+
+CR-022 añade el comando portable `scripts/prepare-demo.ps1` para cualquier clon configurado: respaldo restaurado/verificado, nueva base con nueve cuentas, cambio reversible y reinicio local. Sustituye las utilidades particulares de `output/presentacion/` para preparar otros equipos. Instrucciones completas en [PRESENTACION.md](PRESENTACION.md); las utilidades particulares anteriores se conservan solo en la laptop del líder.
+
+CR-021: para la exposición del líder se preparó una base nueva mediante todas las migraciones, con solo nueve cuentas ficticias habilitadas (los ocho roles y un segundo estudiante). No se ejecuta `seed-demo`, porque también crea expedientes, solicitudes y evaluaciones. Los perfiles académicos empiezan vacíos; no se copian usuarios institucionales, sesiones, archivos ni historial de la base anterior.
+
+El acceso en `npm run dev` muestra las cuentas ficticias desplegadas. Seleccionar una rellena correo y contraseña; **Iniciar sesión** sigue llamando al login real y el servidor verifica los permisos. Estos accesos no se incluyen en la compilación de producción. Contraseña ficticia común: `Demo-UTO-2026!`.
+
+Desde cero también significa que el equipo debe preparar las convocatorias, cuestionarios, grupos, periodos y asignaciones antes de que el estudiante pueda responder o postularse. Titulación permite crear un expediente nuevo y completar el perfil/documentos durante el recorrido. No ejecutar `seed-demo` sobre la base de exposición si se quiere conservar este punto de partida vacío.
+
+La preparación particular de este equipo, el respaldo con adjuntos, la copia restaurada verificada y las dos configuraciones quedan fuera de Git. En este equipo se puede iniciar normalmente con `scripts/start-db.ps1` y `scripts/start-local.ps1`. Los comandos privados `output/presentacion/volver-base-anterior.ps1` y `output/presentacion/usar-base-presentacion.ps1` detienen los servidores registrados, cambian solo la conexión y el directorio de adjuntos y los vuelven a iniciar. **Cambiar de base conserva ambas; no reinicia ni borra las pruebas hechas durante la exposición.** Estos archivos locales no existen en otros clones.
+
 Contraseña ficticia para todas: `Demo-UTO-2026!`.
 
 | Cuenta                       | Rol / uso                                           |
@@ -43,6 +55,16 @@ Alta de usuario (la contraseña se solicita oculta, no va en argumentos):
 ```
 
 Este comando sirve para provisionar la primera cuenta administradora y cuentas con contraseña del portal. Las personas nuevas que entran con Google usan **Acceso y roles** (`/administracion`): Administración revisa su solicitud, registra el dictamen y asigna el rol. Las cuentas creadas por Google no tienen contraseña del portal. Las cuentas demo permanecen solo en desarrollo.
+
+Solo se admiten identidades Google verificadas del dominio exacto `utdeoriental.edu.mx`; otros `.edu.mx` y la configuración heredada de excepciones no habilitan el acceso. El estado de registro no otorga permisos hasta que Administración aprueba.
+
+### Correo de Becas y PDF de órdenes
+
+Guardar el PDF registra avisos del portal y confirma únicamente su disponibilidad. Con SMTP se programa un intento posterior al commit; sin SMTP en desarrollo se prepara una copia privada en `data/outbox/`, sin enviar correo. En producción sin SMTP no se programa el envío y la respuesta lo informa.
+
+En **Becas → Actividad**, consultar el registro del expediente u orden: «Correo pendiente», «Correo guardado solo en buzón local», «Correo aceptado por SMTP; entrega no confirmada», «Correo aceptado parcialmente por SMTP» o «Falló el intento de correo». No se guardan detalles de errores del proveedor que puedan revelar direcciones o credenciales. La aceptación de SMTP no prueba recepción o lectura.
+
+Si falla el correo del PDF, verificar la configuración y volver a adjuntar el archivo desde Tesorería para programar otro intento. El PDF guardado sigue disponible. Los intentos se ejecutan dentro del proceso, sin reintento automático; un reinicio puede interrumpir una tarea pendiente. No repetir un dictamen ni volver a publicar resultados solo para reenviar mensajes. La operación institucional requiere un mecanismo durable de entrega y reintento antes de depender de estos avisos.
 
 Google Workspace, teléfono vinculado y requisitos de operación se documentan en [ACCESO-INSTITUCIONAL.md](ACCESO-INSTITUCIONAL.md). Un teléfono de contacto no se migra a credencial automáticamente. El menú de cuenta solo cambia el nombre visible; no asigna roles ni cambia datos del expediente.
 

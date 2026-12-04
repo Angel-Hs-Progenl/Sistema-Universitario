@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { APP_IDENTITY } from "../../../shared/identity";
 import {
   Link,
   useLocation,
@@ -17,6 +18,19 @@ import {
   useAsync,
 } from "../../shared/ui";
 import { api } from "../../shared/api";
+
+const demoAccounts = [
+  ["estudiante", "Estudiante"],
+  ["egresado2", "Otro estudiante"],
+  ["docente", "Docente"],
+  ["escolares", "Servicios Escolares"],
+  ["tesoreria", "Tesorería"],
+  ["vinculacion", "Vinculación"],
+  ["evaluador", "Comité de Becas"],
+  ["auditor", "Auditoría"],
+  ["administrador", "Administración"],
+];
+
 export default function Login() {
   const { login, user } = useAuth(),
     navigate = useNavigate(),
@@ -25,6 +39,8 @@ export default function Login() {
     [busy, setBusy] = useState(false),
     [show, setShow] = useState(false);
   const [method, setMethod] = useState("email");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
   const options = useAsync(() => api("/auth/options"), []);
   const [params] = useSearchParams();
   const oauthErrors = {
@@ -32,7 +48,7 @@ export default function Login() {
     cancelled: "Se canceló el acceso con Google. Puedes volver a intentarlo.",
     unavailable: "Google está pendiente de configuración institucional.",
     denied:
-      "No se pudo verificar esa cuenta. Usa un correo .edu.mx de Google Workspace o una excepción autorizada.",
+      "No se pudo verificar esa cuenta. Usa tu cuenta @utdeoriental.edu.mx de Google Workspace.",
   };
   async function submit(e) {
     e.preventDefault();
@@ -102,8 +118,8 @@ export default function Login() {
           width="38"
           height="38"
         />
-        <h1 id="access-title">Continúa en tu portal</h1>
-        <p>Para estudiantes y personal de la UT de Oriental.</p>
+        <h1 id="access-title">Continúa en {APP_IDENTITY.acronym}</h1>
+        <p>{APP_IDENTITY.fullName}.</p>
         <ErrorSummary error={error} title="No se pudo iniciar sesión" />
         <Alert>{oauthErrors[params.get("oauth_error")]}</Alert>
         {options.data?.google_enabled ? (
@@ -121,7 +137,7 @@ export default function Login() {
           </button>
         )}
         <p className="auth-domain">
-          Google: cuentas verificadas .edu.mx y excepciones autorizadas
+          Google: cuentas verificadas @utdeoriental.edu.mx
         </p>
         {!options.loading && !options.data?.google_enabled && (
           <p className="auth-availability">
@@ -143,6 +159,7 @@ export default function Login() {
             aria-pressed={method === "email"}
             onClick={() => {
               setMethod("email");
+              if (method !== "email") setIdentifier("");
               setError("");
             }}
           >
@@ -153,6 +170,7 @@ export default function Login() {
             aria-pressed={method === "phone"}
             onClick={() => {
               setMethod("phone");
+              if (method !== "phone") setIdentifier("");
               setError("");
             }}
           >
@@ -166,6 +184,8 @@ export default function Login() {
               method === "email" ? "Correo institucional" : "Teléfono vinculado"
             }
             name="identifier"
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
             error={error.fields?.find((e) => e.field === "identifier")?.message}
             type={method === "email" ? "email" : "tel"}
             placeholder={
@@ -186,6 +206,8 @@ export default function Login() {
             <Field
               label="Contraseña del portal"
               name="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
               error={error.fields?.find((e) => e.field === "password")?.message}
               type={show ? "text" : "password"}
               autoComplete="current-password"
@@ -217,16 +239,34 @@ export default function Login() {
           <Link to="/ayuda">Consulta a Servicios Escolares</Link>.
         </div>
         {import.meta.env.DEV && (
-          <details className="demo-help">
-            <summary>Cuentas del entorno de desarrollo</summary>
-            <p>Solo datos ficticios. Ejecuta el seed para habilitarlas.</p>
-            <code>estudiante@demo.uto.local</code>
-            <code>escolares@demo.uto.local</code>
-            <code>tesoreria@demo.uto.local</code>
-            <code>vinculacion@demo.uto.local</code>
-            <code>administrador@demo.uto.local</code>
-            <code>docente@demo.uto.local</code>
-
+          <details className="demo-help" open>
+            <summary>Cuentas ficticias para la demostración</summary>
+            <p>
+              Selecciona una cuenta para rellenar el formulario y después pulsa
+              Iniciar sesión. Estas cuentas requieren preparación local.
+            </p>
+            <div
+              className="demo-accounts"
+              aria-label="Seleccionar cuenta ficticia"
+            >
+              {demoAccounts.map(([account, label]) => (
+                <button
+                  key={account}
+                  type="button"
+                  className="demo-account"
+                  disabled={busy}
+                  onClick={() => {
+                    setMethod("email");
+                    setIdentifier(`${account}@demo.uto.local`);
+                    setPassword("Demo-UTO-2026!");
+                    setError("");
+                  }}
+                >
+                  <strong>{label}</strong>
+                  <span>{account}@demo.uto.local</span>
+                </button>
+              ))}
+            </div>
             <p>
               Contraseña: <code>Demo-UTO-2026!</code>
             </p>

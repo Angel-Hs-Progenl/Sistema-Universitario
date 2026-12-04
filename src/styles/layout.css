@@ -530,6 +530,38 @@
   color: var(--muted);
   font-size: 11px;
 }
+.demo-accounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.demo-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 48px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.demo-account:hover:not(:disabled) {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.demo-account span {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.demo-account:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
 /* El expediente usa divisiones y jerarquía antes que cajas anidadas. */
 .app-main .panel {
   border: 0;

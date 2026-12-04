@@ -7,6 +7,7 @@ import { MODULES, pageTitleFor } from "../../shared/navigation";
 import { Alert } from "../shared/ui";
 import { Breadcrumbs } from "./Navigation";
 import Brand from "../shared/Brand";
+import { APP_IDENTITY } from "../../shared/identity";
 import AccountMenu from "./AccountMenu";
 import { useMotionPreference } from "../shared/MotionPreference";
 
@@ -109,7 +110,7 @@ export default function Shell() {
   }
   const footer = (
     <footer className="app-footer">
-      <span>UT de Oriental · {new Date().getFullYear()}</span>
+      <span title={APP_IDENTITY.fullName}>{APP_IDENTITY.shortName} · {new Date().getFullYear()}</span>
       <div>
         <button type="button" className="footer-motion" onClick={toggle}>
           {enabled ? (

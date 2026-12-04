@@ -76,30 +76,30 @@ test("Evaluación y Becas conservan contexto en rutas de trabajo", () => {
   );
   assert.equal(
     pageTitleFor("/evaluacion-docente", true, "docente"),
-    "Mis resultados · Evaluación docente · UT de Oriental",
+    "Mis resultados · Evaluación docente · SIACA · UT de Oriental",
   );
 });
 
 test("Las pestañas distinguen tarea y rol sin incluir datos personales", () => {
   assert.equal(
     pageTitleFor("/titulacion", true, "estudiante"),
-    "Mi expediente · Titulación · UT de Oriental",
+    "Mi expediente · Titulación · SIACA · UT de Oriental",
   );
   assert.equal(
     pageTitleFor("/titulacion", true, "tesoreria"),
-    "Solicitudes · Titulación · UT de Oriental",
+    "Solicitudes · Titulación · SIACA · UT de Oriental",
   );
   assert.equal(
     pageTitleFor("/titulacion/documentos", true, "estudiante"),
-    "Titulación electrónica · Documentos · UT de Oriental",
+    "Titulación electrónica · Documentos · SIACA · UT de Oriental",
   );
   assert.equal(
     pageTitleFor("/", true, "estudiante"),
-    "Inicio · UT de Oriental",
+    "Inicio · SIACA · UT de Oriental",
   );
   assert.equal(
     pageTitleFor("/recuperar", false),
-    "Acceso · Recuperar acceso · UT de Oriental",
+    "Acceso · Recuperar acceso · SIACA · UT de Oriental",
   );
 });
 
@@ -193,11 +193,11 @@ test("Navegación del módulo de becas resuelve migas y títulos de página", ()
   ]);
   assert.equal(
     pageTitleFor("/becas", true, "estudiante"),
-    "Convocatorias · Becas · UT de Oriental",
+    "Convocatorias · Becas · SIACA · UT de Oriental",
   );
   assert.equal(
     pageTitleFor("/becas", true, "administrador"),
-    "Gestión de becas · Becas · UT de Oriental",
+    "Gestión de becas · Becas · SIACA · UT de Oriental",
   );
 });
 

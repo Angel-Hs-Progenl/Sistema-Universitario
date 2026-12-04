@@ -165,3 +165,44 @@ Docker Desktop no está instalado en este equipo: se verificó PostgreSQL local.
 - La suite `backend/tests/test_coevaluacion.py` y la migración 0010 quedaron preparadas, pero no se ejecutaron: el alias `python` no tiene acceso y `.venv/Scripts/python.exe` apunta a un intérprete de Windows Store que ya no está disponible. Tampoco se pudo ejecutar `scripts/check_repository.py` por ese motivo.
 
 No se realizó una prueba visual en navegador ni una validación con PostgreSQL en este equipo. Antes de integrar el PR deben ejecutarse la migración y las pruebas de API con un intérprete Python funcional y una base desechable, además de revisar los flujos de estudiante y administrador en móvil/escritorio.
+
+## Integración posterior al pull · 3 de diciembre de 2026
+
+Resultados actuales; los registros anteriores se conservan como evidencia histórica.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Suite completa `backend/tests` | **142 aprobadas** en PostgreSQL 16 local, usando una base nueva, desechable y separada de la aplicación. Duración 295.30 s; una advertencia de deprecación de TestClient/httpx, sin ocultarla. |
+| `npm test` / `npm run build` | **15 aprobadas** y compilación Vite correcta después de los cambios de interfaz. |
+| Migraciones | Una sola cabeza: `0014_merge_modules`. Instalación vacía y actualización desde las tres cabezas anteriores con `alembic check` y conservación de una cuenta ficticia. |
+| Base local de la aplicación | PostgreSQL iniciado y migración aplicada mediante `scripts/database.py migrate`, con respaldo completo previo de base y adjuntos. `scripts/database.py check`: esquema actualizado. Se validó el archivo pg_dump y la coincidencia SHA-256 de la copia de adjuntos; no se imprimieron expedientes ni credenciales. |
+| Correo de Becas | Siete regresiones nuevas: copia local sin SMTP, fallo conservando PDF, aceptación SMTP total/parcial con adjunto y copia, adjunto ausente, producción sin SMTP y límites/permisos del PDF. SMTP se sustituye por un transporte de prueba; no se enviaron correos reales. |
+| Registro y aprobación | Google exacto `utdeoriental.edu.mx`, rechazo de otros dominios/subdominios y excepciones heredadas, cuenta pendiente sin rol, bloqueo de módulos, aprobación, rechazo y corrección, versiones obsoletas, cambio de rol con revocación de sesiones y prohibición de cambiarse el propio rol. |
+| Arranque y acceso público | Servidores locales iniciados con `scripts/start-local.ps1`. Navegador en `/acceso`: texto del dominio exacto, Google deshabilitado sin credenciales y ninguna advertencia/error de consola. `/api/health` consultado a través del frontend: `ok`; opciones de acceso: dominio `utdeoriental.edu.mx`. |
+| Repositorio | Tres pruebas del control de publicación aprobadas; índice existente y archivos modificados revisados sin patrones conocidos de secretos o rutas privadas. `git diff --check` correcto. No se preparó commit ni push. |
+
+No se probó un acceso externo real con Google, entrega institucional de correo, recepción por destinatarios, ni un proveedor de IA. La revisión pública del navegador no sustituye una prueba visual completa del panel privado ni una auditoría de accesibilidad. Los intentos de correo son tareas dentro del proceso, sin cola durable ni reintento automático. Estos resultados validan el entorno local, no producción ni aprobación institucional.
+
+## Seguimiento del estudiante e identidad SIACA · CR-020
+
+3 de diciembre de 2026. `npm test`: **24 aprobadas**, incluidas nueve comprobaciones nuevas del seguimiento. Se comprueba que adjuntar no valida, que los documentos opcionales no alteran el porcentaje, que sin Vinculación o validación final no hay 100 %, que las observaciones conservan su área y que título disponible/entrega registrada son distintos. Un estado adelantado sin evidencia no se presenta como expediente completo. Los títulos de navegación se verifican con SIACA, conservando las comprobaciones por rol.
+
+`backend/tests/test_titulacion.py`: **14 aprobadas en PostgreSQL desechable**, sin modificar registros de la aplicación. Una advertencia conocida de deprecación de TestClient/httpx. `npm run build`: compilación correcta. No se cambió el backend ni el esquema en CR-020.
+
+Se revisó visualmente el componente real `StudentProgress` con datos ficticios y CSS compartido, desde una página de prueba privada en `output/` (excluida de Git y del build). Vista de revisión en escritorio; expediente al 100 % a 390 px; corrección con observación a 390/320 px y lista abierta. Sin desbordamiento horizontal ni errores/advertencias de consola en esa revisión. El acceso real en `http://127.0.0.1:5173/acceso` muestra SIACA, nombre completo, marca del azor y título de página actualizado, sin errores de consola. Los tamaños temporales del navegador se restauraron.
+
+La revisión visual no simuló una sesión Google ni operó expedientes privados. La actualización es manual mediante «Actualizar estado»; no se declara tiempo real ni plazos de entrega. Pendiente: validación de textos y tareas con estudiantes y áreas responsables, y confirmación del líder sobre las siglas propuestas. No es una validación productiva ni una auditoría WCAG completa.
+
+## Exposición con base limpia · CR-021
+
+3 de diciembre de 2026. Se detuvieron los servidores locales y se respaldaron la base original y sus adjuntos. El dump se restauró en otra base vacía mediante `pg_restore --exit-on-error`; las cantidades y huellas de las filas de todas las tablas coinciden con el origen. Se verificaron cantidad y huellas de los archivos copiados. El origen conserva las mismas huellas tras preparar la exposición.
+
+La base nueva se migró hasta la cabeza vigente. Después de crear las cuentas solo contienen registros `users` (9) y `alembic_version` (1); todas las tablas de negocio, sesiones, avisos e historial están vacías. El login y cierre real se comprobaron para las nueve cuentas mediante los routers de la aplicación, en una transacción externa revertida al terminar; una consulta posterior confirma que no quedaron registros de esas pruebas. No se reiniciaron secuencias ni se borraron datos del origen.
+
+`npm test`: 24 aprobadas. `npm run build`: correcto. Revisión del acceso con navegador aislado: nueve botones rellenan correo/contraseña sin enviar el login, selección de cuenta después de cambiar a teléfono, ausencia de desbordamiento horizontal a 390/320 px y capturas revisadas en escritorio y móvil. La ayuda no aparece en los assets JavaScript de producción. Frontend y API iniciados en sus direcciones locales con la base limpia. Configuración, respaldo y evidencia permanecen ignorados por Git. Las operaciones reales de cada módulo se crearán durante la exposición; esta preparación local no acredita producción ni aceptación institucional.
+
+## Comando portable y publicación · CR-022
+
+3 de diciembre de 2026. Suite completa de backend y controles del repositorio en PostgreSQL desechable `uto_test`: **150 aprobadas**, con una advertencia conocida de deprecación de Starlette/httpx. Incluye cinco casos del seed de cuentas: ocho roles y segundo estudiante, perfiles vacíos, sin expedientes/actividad, conservación de usuarios existentes y rechazo fuera de desarrollo/pruebas. Pruebas adicionales del comando portable: **4 aprobadas** (cambio de perfil conservando otros ajustes, rechazo de producción/remoto y argumentos/entrada binaria de restauración Docker).
+
+El wrapper Windows se ejecutó completo con PostgreSQL 16 local: respaldo con adjuntos, restauración separada y comparación de huellas, nueva base migrada y verificación de que solo hay nueve usuarios y la revisión Alembic. Se comprobaron también `previous` y `presentation`, dejando activa la presentación y sus dos servidores disponibles. No se borraron bases ni registros anteriores. La alternativa Docker se revisó mediante prueba de invocación; no se ejecutó aquí una demostración completa con Docker Desktop. Las configuraciones, respaldos y archivos locales no se incorporan al commit.

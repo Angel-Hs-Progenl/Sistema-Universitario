@@ -3,6 +3,7 @@ import Inbox from "./components/Inbox";
 import CaseModal from "./components/CaseModal";
 import PageHeading from "./components/PageHeading";
 import StudentTasks from "./components/StudentTasks";
+import StudentProgress from "./components/StudentProgress";
 import "./workspace.css";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -187,11 +188,11 @@ export default function Workspace() {
         }
         action={
           <button
-            className="icon-button"
-            aria-label="Actualizar expediente"
+            className="button button-secondary small"
+            aria-label="Actualizar estado del expediente"
             onClick={state.refresh}
           >
-            <RefreshCw size={18} />
+            <RefreshCw size={16} /> Actualizar estado
           </button>
         }
       >
@@ -218,40 +219,35 @@ export default function Workspace() {
           <span>Actualizada el {date(app.updated_at)}</span>
         </div>
       </div>
-      {!docsOnly &&
-        ((student && !EDITABLE.includes(app.status)) || app.delivery) && (
-          <div className="next-step">
-            <span className="next-step-icon">
-              <ArrowRight size={21} />
-            </span>
-            <div>
-              <strong>
-                {student ? "Tu siguiente paso" : "Orientación para el egresado"}
-              </strong>
-              <p>{NEXT[app.status]}</p>
-              {student && EDITABLE.includes(app.status) && (
-                <Link className="text-link" to="/titulacion/documentos">
-                  Revisar documentos pendientes <ArrowRight size={14} />
-                </Link>
-              )}
-              {app.delivery && (
-                <p className="delivery-note">
-                  Indicaciones de entrega: {app.delivery}
-                </p>
-              )}
-            </div>
+      {student && !docsOnly && !timelineOnly && app.status !== "borrador" && (
+        <StudentProgress app={app} />
+      )}
+      {!student && !docsOnly && app.delivery && (
+        <div className="next-step">
+          <span className="next-step-icon">
+            <ArrowRight size={21} />
+          </span>
+          <div>
+            <strong>Orientación para el egresado</strong>
+            <p>{NEXT[app.status]}</p>
+            {app.delivery && (
+              <p className="delivery-note">
+                Indicaciones de entrega: {app.delivery}
+              </p>
+            )}
           </div>
-        )}
+        </div>
+      )}
       {timelineOnly ? (
         <Timeline app={app} />
       ) : (
         <>
-          {student && !docsOnly && EDITABLE.includes(app.status) && (
+          {student && !docsOnly && app.status === "borrador" && (
             <StudentTasks app={app} />
           )}
           {!docsOnly && (
             <div
-              className={`case-overview ${(student && EDITABLE.includes(app.status)) || user.role === "tesoreria" ? "preparation-overview" : ""}`}
+              className={`case-overview ${student || user.role === "tesoreria" ? "preparation-overview" : ""}`}
             >
               <section className="panel">
                 <div className="panel-heading">
@@ -308,68 +304,66 @@ export default function Workspace() {
                     )}
                 </dl>
               </section>
-              {user.role !== "tesoreria" &&
-                (!student || !EDITABLE.includes(app.status)) && (
-                  <section className="progress-panel">
-                    <div className="panel-heading">
-                      <h2>
-                        {user.role === "vinculacion"
-                          ? "Liberación de Vinculación"
-                          : "Revisión institucional"}
-                      </h2>
-                      <ShieldCheck size={19} />
-                    </div>
-                    {user.role !== "vinculacion" && (
-                      <>
-                        <div className="progress-number">
-                          {valid}
-                          <span> / {requiredTotal}</span>
-                        </div>
-                        <p>documentos obligatorios validados</p>
-                        <progress
-                          max={requiredTotal}
-                          value={valid}
-                          aria-label={`${valid} de ${requiredTotal} documentos obligatorios validados`}
-                        />
-                      </>
-                    )}
-                    <div className="clearance-status">
-                      <span>
-                        {app.clearance ? (
-                          <CircleCheck size={18} />
-                        ) : (
-                          <Clock3 size={18} />
-                        )}
-                      </span>
-                      <div>
-                        <strong>Vinculación</strong>
-                        <p>
-                          {app.clearance
-                            ? "Estadías y seguimiento liberados"
-                            : "Liberación pendiente"}
-                        </p>
-                        {app.clearance_note && (
-                          <small>{app.clearance_note}</small>
-                        )}
+              {user.role !== "tesoreria" && !student && (
+                <section className="progress-panel">
+                  <div className="panel-heading">
+                    <h2>
+                      {user.role === "vinculacion"
+                        ? "Liberación de Vinculación"
+                        : "Revisión institucional"}
+                    </h2>
+                    <ShieldCheck size={19} />
+                  </div>
+                  {user.role !== "vinculacion" && (
+                    <>
+                      <div className="progress-number">
+                        {valid}
+                        <span> / {requiredTotal}</span>
                       </div>
-                    </div>
-                    {user.role === "vinculacion" &&
-                      app.status === "revision" && (
-                        <div className="clearance-action">
-                          <p>
-                            Registra el fundamento de la liberación de estadías
-                            y seguimiento de egresados.
-                          </p>
-                          <button
-                            className="button button-primary"
-                            onClick={() => setModal({ type: "clearance" })}
-                          >
-                            Registrar dictamen
-                          </button>
-                        </div>
+                      <p>documentos obligatorios validados</p>
+                      <progress
+                        max={requiredTotal}
+                        value={valid}
+                        aria-label={`${valid} de ${requiredTotal} documentos obligatorios validados`}
+                      />
+                    </>
+                  )}
+                  <div className="clearance-status">
+                    <span>
+                      {app.clearance ? (
+                        <CircleCheck size={18} />
+                      ) : (
+                        <Clock3 size={18} />
                       )}
-                  </section>
-                )}
+                    </span>
+                    <div>
+                      <strong>Vinculación</strong>
+                      <p>
+                        {app.clearance
+                          ? "Estadías y seguimiento liberados"
+                          : "Liberación pendiente"}
+                      </p>
+                      {app.clearance_note && (
+                        <small>{app.clearance_note}</small>
+                      )}
+                    </div>
+                  </div>
+                  {user.role === "vinculacion" && app.status === "revision" && (
+                    <div className="clearance-action">
+                      <p>
+                        Registra el fundamento de la liberación de estadías y
+                        seguimiento de egresados.
+                      </p>
+                      <button
+                        className="button button-primary"
+                        onClick={() => setModal({ type: "clearance" })}
+                      >
+                        Registrar dictamen
+                      </button>
+                    </div>
+                  )}
+                </section>
+              )}
             </div>
           )}
           {user.role !== "vinculacion" && (!student || docsOnly || id) && (
@@ -492,7 +486,10 @@ export default function Workspace() {
           )}
           {!docsOnly && (
             <>
-              {(student || user.role === "escolares") && (
+              {((student &&
+                (EDITABLE.includes(app.status) ||
+                  app.status === "cancelado")) ||
+                user.role === "escolares") && (
                 <div className="case-action-bar">
                   <div>
                     <strong>

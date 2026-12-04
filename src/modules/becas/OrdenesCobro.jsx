@@ -144,7 +144,7 @@ export default function OrdenesCobro() {
         method: "POST",
         body: fd,
       });
-      setSuccessMsg(res.message || "PDF adjuntado y enviado por correo al estudiante con copia a Becas.");
+      setSuccessMsg(res.message || "PDF guardado y disponible en el portal.");
       setAttachOrderId(null);
       setAttachFile(null);
       refreshOrders();
@@ -185,7 +185,7 @@ export default function OrdenesCobro() {
           </h2>
           <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--muted)" }}>
             {["evaluador", "escolares"].includes(user.role)
-              ? "Consulta en solo lectura de las órdenes y archivos PDF enviados por Tesorería a los estudiantes."
+              ? "Consulta en solo lectura de las órdenes y archivos PDF registrados por Tesorería."
               : "Tesorería consulta los importes asignados por Becas, adjunta el PDF de la orden generada externamente y envía notificación con copia a Becas."}
           </p>
         </div>
@@ -603,11 +603,11 @@ export default function OrdenesCobro() {
       )}
 
       {attachOrderId && (
-        <Modal title="Adjuntar PDF de Orden y Enviar Correo" onClose={() => setAttachOrderId(null)}>
+        <Modal title="Adjuntar PDF de la orden" onClose={() => setAttachOrderId(null)}>
           <form onSubmit={handleAttachPdf} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
             {errorMsg && <Alert>{errorMsg}</Alert>}
             <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--muted)" }}>
-              Sube el archivo PDF de la orden generada en el portal externo. El sistema enviará el documento al correo del estudiante, creará su notificación y enviará copia al área de Becas.
+              Adjunta el PDF de la orden generada en el portal externo. Quedará disponible para el estudiante y Becas. Si SMTP está configurado, se programará un intento de correo con copia a Becas. El personal de Becas puede revisar su resultado en Actividad. Sin SMTP solo se conserva una copia local de desarrollo.
             </p>
             <input
               type="file"
@@ -619,8 +619,8 @@ export default function OrdenesCobro() {
               <button type="button" className="button button-secondary" onClick={() => setAttachOrderId(null)} disabled={attaching}>
                 Cancelar
               </button>
-              <BusyButton busy={attaching} busyText="Enviando…" type="submit" className="button button-primary">
-                <Upload size={14} /> Adjuntar y Enviar con Copia
+              <BusyButton busy={attaching} busyText="Guardando PDF…" type="submit" className="button button-primary">
+                <Upload size={14} /> Guardar PDF y notificar
               </BusyButton>
             </div>
           </form>

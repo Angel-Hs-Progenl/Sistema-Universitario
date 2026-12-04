@@ -342,24 +342,27 @@ def test_google_creates_pending_account_without_role_and_never_rebinds_identity(
         )
 
 
-def test_google_edu_mx_and_explicit_email_exceptions(monkeypatch):
+def test_google_only_accepts_exact_university_domain(monkeypatch):
     nonce = "prueba-local"
     base = {"email_verified": True, "sub": "sub-ficticio", "nonce": nonce}
     assert validate_google_claims(
-        {**base, "email": "persona@otra.edu.mx", "hd": "otra.edu.mx"}, nonce
-    )[0] == "persona@otra.edu.mx"
-    with pytest.raises(Exception):
-        validate_google_claims(
-            {**base, "email": "persona@otra.edu.mx", "hd": "otra.edu.mx.falso"}, nonce
-        )
+        {**base, "email": "persona@utdeoriental.edu.mx", "hd": "utdeoriental.edu.mx"}, nonce
+    )[0] == "persona@utdeoriental.edu.mx"
+    for email, hd in [
+        ("persona@otra.edu.mx", "otra.edu.mx"),
+        ("persona@utdeoriental.edu.mx.falso", "utdeoriental.edu.mx.falso"),
+        ("persona@sub.utdeoriental.edu.mx", "sub.utdeoriental.edu.mx"),
+        ("persona@utdeoriental.edu.mx", ""),
+        ("persona@utdeoriental.edu.mx", "otra.edu.mx"),
+    ]:
+        with pytest.raises(Exception):
+            validate_google_claims({**base, "email": email, "hd": hd}, nonce)
+    # Una configuración heredada no debe ampliar la política elegida por el líder.
+    monkeypatch.setenv("GOOGLE_EXCEPTION_EMAILS", "excepcion@example.org")
     with pytest.raises(Exception):
         validate_google_claims(
             {**base, "email": "excepcion@example.org"}, nonce
         )
-    monkeypatch.setenv("GOOGLE_EXCEPTION_EMAILS", "excepcion@example.org")
-    assert validate_google_claims(
-        {**base, "email": "excepcion@example.org"}, nonce
-    )[0] == "excepcion@example.org"
     with pytest.raises(Exception):
         validate_google_claims(
             {**base, "email": "otra@example.org"}, nonce

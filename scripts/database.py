@@ -55,9 +55,9 @@ def backup():
     env = dict(os.environ, PGPASSWORD=value.password or "")
     if binary:
         result = subprocess.run([binary, "-h", value.host or "127.0.0.1", "-p", str(value.port or 5432), "-U", value.username or "uto", "-d", value.database, "-Fc", "-f", str(target / "database.dump")], env=env, capture_output=True)
-    elif shutil.which("docker") and value.host in ("127.0.0.1", "localhost") and value.port == int(os.getenv("POSTGRES_PORT", "5433")) and value.username == "uto" and value.database == "uto":
+    elif shutil.which("docker") and value.host in ("127.0.0.1", "localhost") and value.port == int(os.getenv("POSTGRES_PORT", "5433")):
         with (target / "database.dump").open("wb") as dump:
-            result = subprocess.run(["docker", "compose", "exec", "-T", "db", "pg_dump", "-U", "uto", "-d", "uto", "-Fc"], stdout=dump, stderr=subprocess.PIPE)
+            result = subprocess.run(["docker", "compose", "exec", "-T", "db", "pg_dump", "-U", value.username or "uto", "-d", value.database, "-Fc"], stdout=dump, stderr=subprocess.PIPE)
     else:
         raise RuntimeError("Instala pg_dump 16 o usa la configuración local de Docker para respaldar antes de migrar.")
     if result.returncode:

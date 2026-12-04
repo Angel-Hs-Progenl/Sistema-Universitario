@@ -9,15 +9,16 @@ test_url = os.getenv("TEST_DATABASE_URL")
 if test_url:
     from sqlalchemy.engine import make_url
 
-    if not make_url(test_url).database.endswith("_test"):
+    parsed_test_url = make_url(test_url)
+    if parsed_test_url.get_backend_name() != "postgresql" or not (parsed_test_url.database or "").endswith("_test"):
         raise RuntimeError(
-            "TEST_DATABASE_URL debe señalar una base desechable terminada en _test."
+            "TEST_DATABASE_URL debe señalar una base PostgreSQL desechable terminada en _test."
         )
     os.environ["DATABASE_URL"] = test_url
 else:
-    os.environ["DATABASE_URL"] = (
-        "sqlite:///"
-        + (Path(tempfile.mkdtemp(prefix="uto-tests-")) / "test.sqlite").as_posix()
+    raise pytest.UsageError(
+        "Configura TEST_DATABASE_URL con una base PostgreSQL desechable terminada en _test. "
+        "Las migraciones de grupos no admiten SQLite. Nunca uses la base de la aplicación."
     )
 os.environ["APP_ENV"] = "test"
 # Never inherit live OAuth/SMTP credentials from a developer's .env.

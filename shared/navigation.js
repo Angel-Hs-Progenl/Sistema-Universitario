@@ -1,3 +1,4 @@
+import { APP_IDENTITY } from "./identity.js";
 // Registro único del portal. La API comprueba los permisos independientemente.
 export const MODULES = [
   {
@@ -358,17 +359,17 @@ export function breadcrumbsFor(pathname, authenticated, entityLabel) {
 export function pageTitleFor(pathname, authenticated, role) {
   const path = pathname.replace(/\/$/, "") || "/";
   if (path === "/titulacion")
-    return `${role === "estudiante" ? "Mi expediente" : "Solicitudes"} · Titulación · UT de Oriental`;
+    return `${role === "estudiante" ? "Mi expediente" : "Solicitudes"} · Titulación · ${APP_IDENTITY.shortName}`;
   if (path === "/becas")
-    return `${role === "estudiante" ? "Convocatorias" : "Gestión de becas"} · Becas · UT de Oriental`;
+    return `${role === "estudiante" ? "Convocatorias" : "Gestión de becas"} · Becas · ${APP_IDENTITY.shortName}`;
   if (path === "/evaluacion-docente")
-    return `${role === "estudiante" ? "Mis evaluaciones" : role === "docente" ? "Mis resultados" : "Periodos de evaluación"} · Evaluación docente · UT de Oriental`;
+    return `${role === "estudiante" ? "Mis evaluaciones" : role === "docente" ? "Mis resultados" : "Periodos de evaluación"} · Evaluación docente · ${APP_IDENTITY.shortName}`;
   return `${
     breadcrumbsFor(path, authenticated)
       .slice(authenticated ? 1 : 0)
       .map((item) => item.label)
       .join(" · ") || "Inicio"
-  } · UT de Oriental`;
+  } · ${APP_IDENTITY.shortName}`;
 }
 
 export function notificationDestination(notification, role) {

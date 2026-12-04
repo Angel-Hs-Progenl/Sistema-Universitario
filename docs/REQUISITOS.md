@@ -47,6 +47,8 @@ El menú del PDF se organiza en vistas funcionales: “alumnos” se consulta de
 
 ## Estados y reglas
 
+**Seguimiento TIT-05/12 · CR-020:** el resumen del estudiante muestra las comprobaciones del expediente (7 documentos validados + Vinculación + validación final de Escolares). Solo sus nueve registros producen el 100 %. Se muestra por separado la etapa de gestión, disponibilidad y entrega del título, con pendientes/observaciones y fecha de dictamen. El indicador no estima plazos ni modifica la máquina de estados; «Actualizar estado» vuelve a consultar la API.
+
 | Estado                   | Siguientes estados permitidos                                                        | Condición                                                         |
 | ------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | Borrador                 | Solicitud enviada, Cancelado                                                         | Estudiante prepara y confirma; cancelación con motivo             |
@@ -121,6 +123,8 @@ BASE-07: logo oficial aportado, transición hacia marca propuesta del azor y men
 Autorización: líder en este chat; confirmó Google Workspace y teléfono con contraseña. Google está implementado pero su activación y prueba real dependen de OAuth institucional. La propuesta gráfica y el procedimiento de vinculación siguen pendientes de aprobación institucional. Ver CASCADA.md y ACCESO-INSTITUCIONAL.md.
 
 ## Ampliación solicitada · CR-019
+
+**Corrección vigente del 3 de diciembre de 2026:** el líder confirmó «Solo @utdeoriental.edu.mx». La apertura a otros dominios y excepciones descrita históricamente debajo queda sustituida. Continúan la solicitud sin rol, revisión administrativa y asignación de un único rol por cuenta.
 
 3 de diciembre de 2026. El líder solicita abrir el acceso de Google a correos verificados de dominios `.edu.mx`, con excepciones aún por definir, y crear un módulo exclusivo de Administración para revisar solicitudes y asignar roles. Una identidad nueva queda sin rol y sin acceso a módulos hasta que Administración aprueba. La persona declara nombre, función solicitada, área o carrera e identificador institucional; estos datos no constituyen por sí mismos una verificación académica o laboral. Las cuentas demo permanecen para pruebas en desarrollo. El acceso real con Google requiere cliente OAuth y callback configurados en el entorno de despliegue. Esta ampliación sustituye, para Google, la prehabilitación y el dominio exacto de BASE-08; no cambia el teléfono vinculado ni la separación de funciones de las áreas.
 

@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 from uuid import uuid4
+import pytest
 
 from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.engine import make_url
@@ -25,7 +26,10 @@ from app.modules.evaluacion_docente.models import (
 )
 
 
-def test_migrations_register_all_modules_without_importing_main(tmp_path):
+@pytest.mark.parametrize("starting_revision", [
+    None, "0013_google_access_review", "5ba1ee821547", "e50dac3e6d4a",
+])
+def test_migrations_register_all_modules_without_importing_main(tmp_path, starting_revision):
     """Un proceso de Alembic nuevo no depende de que Uvicorn importe los modelos."""
 
     root = Path(__file__).resolve().parents[2]
@@ -68,6 +72,7 @@ def test_migrations_register_all_modules_without_importing_main(tmp_path):
                 root,
                 tmp_path,
                 temporary_url,
+                starting_revision,
             )
 
         finally:
@@ -82,15 +87,10 @@ def test_migrations_register_all_modules_without_importing_main(tmp_path):
                 maintenance.dispose()
 
     else:
-        # Conservar la alternativa original para SQLite.
-        run_migration_check(
-            root,
-            tmp_path,
-            "sqlite:///" + (tmp_path / "schema.sqlite").as_posix(),
-        )
+        raise RuntimeError("La integración de migraciones requiere TEST_DATABASE_URL PostgreSQL desechable.")
 
 
-def run_migration_check(root, tmp_path, database_url):
+def run_migration_check(root, tmp_path, database_url, starting_revision=None):
     """Ejecuta las migraciones en un proceso independiente."""
 
     env = dict(
@@ -102,17 +102,38 @@ def run_migration_check(root, tmp_path, database_url):
         GOOGLE_CLIENT_SECRET="",
         SMTP_HOST="",
         SMTP_PASSWORD="",
+        MIGRATION_START=starting_revision or "",
     )
 
     env.pop("TEST_DATABASE_URL", None)
 
-    source = (
-        "from alembic import command; "
-        "from alembic.config import Config; "
-        "c=Config('backend/alembic.ini'); "
-        "command.upgrade(c,'head'); "
-        "command.check(c)"
-    )
+    source = """
+import os
+from datetime import datetime, timezone
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, text
+c = Config('backend/alembic.ini')
+engine = create_engine(os.environ['DATABASE_URL'], hide_parameters=True)
+start = os.environ['MIGRATION_START']
+if start:
+    command.upgrade(c, start)
+    with engine.begin() as conn:
+        conn.execute(text('''INSERT INTO users
+            (id, email, name, role, password, profile, display_name, created_at)
+            VALUES (:id, :email, :name, :role, :password, :profile, :display, :created)'''),
+            dict(id='migration-fixture', email='migration@example.invalid',
+                 name='Cuenta ficticia de migración', role='estudiante',
+                 password='!no-login', profile='{}', display='',
+                 created=datetime.now(timezone.utc)))
+command.upgrade(c, 'head')
+command.check(c)
+if start:
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT email, role, access_status FROM users WHERE id='migration-fixture'")).one()
+        assert tuple(row) == ('migration@example.invalid', 'estudiante', 'approved')
+engine.dispose()
+"""
 
     result = subprocess.run(
         [sys.executable, "-c", source],
@@ -120,6 +141,7 @@ def run_migration_check(root, tmp_path, database_url):
         env=env,
         capture_output=True,
         text=True,
+        timeout=120,
     )
 
     assert result.returncode == 0, (

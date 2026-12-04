@@ -441,6 +441,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("seed-demo")
+    sub.add_parser("seed-demo-accounts", help="Solo nueve cuentas ficticias; exige una base sin usuarios.")
     users = sub.add_parser("create-user")
     users.add_argument("--email", required=True)
     users.add_argument("--name", required=True)
@@ -461,6 +462,15 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.command == "seed-demo":
         seed()
+    elif args.command == "seed-demo-accounts":
+        from app.core.demo import create_demo_accounts
+        try:
+            with SessionLocal() as db:
+                create_demo_accounts(db)
+                db.commit()
+        except RuntimeError as error:
+            raise SystemExit(str(error))
+        print("Nueve cuentas ficticias creadas. No se crearon expedientes ni evaluaciones.")
     elif args.command == "create-user":
         create_user(args)
     else:

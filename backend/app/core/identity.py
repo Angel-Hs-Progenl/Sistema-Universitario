@@ -1,7 +1,6 @@
 """Política de identidad compartida. El perfil académico no vincula credenciales."""
 
 import re
-import os
 from fastapi import HTTPException
 
 DOMAIN = "utdeoriental.edu.mx"
@@ -14,23 +13,13 @@ def institutional_email(value):
 
 
 def google_eligible_email(value, hosted_domain):
-    """Accept verified Workspace .edu.mx identities or exact configured exceptions."""
+    """Solo Workspace del dominio exacto de la UT; nunca asigna un rol."""
     if not isinstance(value, str) or not isinstance(hosted_domain, str):
         return False
     email = value.strip().lower()
     if not re.fullmatch(r"[a-z0-9._+\-]+@[a-z0-9.-]+", email):
         return False
-    domain = email.rsplit("@", 1)[1]
-    if hosted_domain and hosted_domain.lower() != domain:
-        return False
-    if domain.endswith(".edu.mx") and hosted_domain.lower() == domain:
-        return True
-    exceptions = {
-        item.strip().lower()
-        for item in os.getenv("GOOGLE_EXCEPTION_EMAILS", "").split(",")
-        if item.strip()
-    }
-    return email in exceptions
+    return institutional_email(email) and hosted_domain.lower() == DOMAIN
 
 
 def normalize_phone(value):

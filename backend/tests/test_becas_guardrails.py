@@ -15,7 +15,7 @@ from app.modules.becas.models import (
 BASE = "/api/v1/becas"
 
 
-def create_call(client, *, slots=2, min_gpa=8.5):
+def create_call(client, *, slots=2, min_gpa=8.5, period="septiembre - diciembre 2026"):
     response = client.post(f"{BASE}/convocatorias", json={
         "title": "Convocatoria ficticia de prueba",
         "modalidad": "alimenticia",
@@ -23,6 +23,7 @@ def create_call(client, *, slots=2, min_gpa=8.5):
         "min_gpa": min_gpa,
         "amount": 1000,
         "slots": slots,
+        "periodo_actual": period,
         "start_date": (now() - timedelta(days=1)).isoformat(),
         "end_date": (now() + timedelta(days=10)).isoformat(),
     })
@@ -44,12 +45,12 @@ def create_application(client, call_id, *, gpa=9.0):
 def validate_required_document(student, reviewer, app_id):
     uploaded = student.post(
         f"{BASE}/solicitudes/{app_id}/documentos",
-        data={"kind": "no_adeudo"},
+        data={"kind": "valoracion_medica"},
         files={"file": ("constancia.pdf", b"%PDF-1.4\nEjemplo ficticio", "application/pdf")},
     )
     assert uploaded.status_code == 200, uploaded.text
     detail = reviewer.get(f"{BASE}/solicitudes/{app_id}").json()
-    doc = next(item for item in detail["documents"] if item["kind"] == "no_adeudo")
+    doc = next(item for item in detail["documents"] if item["kind"] == "valoracion_medica")
     reviewed = reviewer.post(
         f"{BASE}/solicitudes/{app_id}/documentos/{doc['id']}/revision",
         json={"status": "validado", "version": detail["version"]},
@@ -91,6 +92,11 @@ def test_dictamen_requires_version_status_gpa_and_capacity(clients):
     call_id = create_call(admin, slots=1)
     first = create_application(clients["estudiante"], call_id)
     second = create_application(clients["otro"], call_id)
+    initial = reviewer.get(f"{BASE}/solicitudes/{first}").json()
+    assert reviewer.post(f"{BASE}/solicitudes/{first}/dictamen", json={
+        "decision": "aprobada", "committee_notes": "No debe omitir evidencia médica.",
+        "version": initial["version"], "verified_kardex": True,
+    }).status_code == 409
     version_first = validate_required_document(clients["estudiante"], reviewer, first)
     version_second = validate_required_document(clients["otro"], reviewer, second)
     decision = {"decision": "aprobada", "committee_notes": "Cumple los requisitos de prueba."}
@@ -112,7 +118,7 @@ def test_dictamen_requires_version_status_gpa_and_capacity(clients):
     assert admin.put(f"{BASE}/convocatorias/{call_id}", json={"slots": 0}).status_code == 422
     assert admin.put(f"{BASE}/convocatorias/{call_id}", json={"slots": 1}).status_code == 200
 
-    high_call = create_call(admin, min_gpa=8.5)
+    high_call = create_call(admin, min_gpa=8.5, period="enero - abril 2027")
     low_app = create_application(clients["estudiante"], high_call, gpa=8.5)
     assert admin.put(f"{BASE}/convocatorias/{high_call}", json={"min_gpa": 9.5}).status_code == 200
     assert clients["otro"].post(f"{BASE}/solicitudes", json={
@@ -131,12 +137,18 @@ def test_validated_or_resolved_documents_cannot_be_replaced(clients):
     reviewer = clients["evaluador"]
     app_id = create_application(student, create_call(admin))
     url = f"{BASE}/solicitudes/{app_id}/documentos"
-    upload = lambda content: student.post(url, data={"kind": "no_adeudo"}, files={
+    upload = lambda content: student.post(url, data={"kind": "valoracion_medica"}, files={
         "file": ("constancia.pdf", content, "application/pdf"),
     })
     assert upload(b"%PDF-1.4\nPrimera prueba").status_code == 200
     with SessionLocal() as db:
         old_name = db.scalar(select(ScholarshipDocument).where(ScholarshipDocument.application_id == app_id)).stored_name
+    assert upload(b"%PDF-1.4\nCambio sin permiso").status_code == 403
+    detail = reviewer.get(f"{BASE}/solicitudes/{app_id}").json()
+    assert reviewer.post(f"{BASE}/solicitudes/{app_id}/documentos/{detail['documents'][0]['id']}/revision", json={
+        "status": "rechazado", "note": "Corregir archivo ficticio.",
+        "allow_doc_edit": True, "version": detail["version"],
+    }).status_code == 200
     assert upload(b"%PDF-1.4\nSegunda prueba").status_code == 200
     assert not (DATA_DIR / "uploads" / old_name).exists()
     with SessionLocal() as db:
@@ -163,7 +175,9 @@ def test_document_size_matches_published_limits(clients):
     })
     assert accepted.status_code == 200, accepted.text
     too_large = b"%PDF-1.4\n" + b"x" * (10 * 1024 * 1024)
-    rejected = student.post(url, data={"kind": "kardex"}, files={
+    # Otro tipo válido, aún no cargado: el límite se comprueba sin el bloqueo
+    # independiente que impide reemplazar documentos sin autorización.
+    rejected = student.post(url, data={"kind": "constancia_discapacidad"}, files={
         "file": ("kardex.pdf", too_large, "application/pdf"),
     })
     assert rejected.status_code == 413
@@ -171,7 +185,7 @@ def test_document_size_matches_published_limits(clients):
 
 def validate_required_document_after_replacement(reviewer, app_id):
     detail = reviewer.get(f"{BASE}/solicitudes/{app_id}").json()
-    doc = next(item for item in detail["documents"] if item["kind"] == "no_adeudo")
+    doc = next(item for item in detail["documents"] if item["kind"] == "valoracion_medica")
     reviewed = reviewer.post(
         f"{BASE}/solicitudes/{app_id}/documentos/{doc['id']}/revision",
         json={"status": "validado", "version": detail["version"]},

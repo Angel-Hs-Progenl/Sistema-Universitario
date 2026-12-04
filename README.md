@@ -1,4 +1,6 @@
-# Servicios universitarios de la UT de Oriental
+# SIACA · UT de Oriental
+
+**Sistema Inteligente de Administración y Control Académico UT de Oriental.** Nombre completo indicado por el líder; SIACA es la abreviatura propuesta para la aplicación. Identidad corta compartida en `shared/identity.js`; no cambia los nombres oficiales de áreas ni documentos institucionales.
 
 La [revisión integral CR-007](docs/REVISION-INTEGRAL.md) registra investigación, hallazgos, correcciones y pendientes de diseño, navegación, accesibilidad y estructura. Los equipos deben usarla como criterio de revisión junto con el sistema de diseño.
 
@@ -44,6 +46,8 @@ El seed es opcional, idempotente y exclusivo de desarrollo. Incluye un periodo d
 
 El teléfono reservado de prueba `+12025550100` accede a esa misma cuenta con la contraseña demo, después de ejecutar seed-demo. Es una vinculación ficticia y no envía SMS. Los correos demo se usan solo en desarrollo; las cuentas institucionales se provisionan con `@utdeoriental.edu.mx`.
 
+**Para exponer desde cero en otra laptop:** después de instalar/configurar PostgreSQL y migrar, ejecuta `./scripts/prepare-demo.ps1`. Respalda y verifica el entorno anterior, activa una base nueva con solo nueve cuentas ficticias y abre los servidores. No borra la base anterior. [Preparación completa, Docker y retorno al entorno anterior](docs/PRESENTACION.md).
+
 Para detener los dos servidores: `./scripts/start-local.ps1 -Stop`. También puedes iniciar el frontend con `npm run dev` y el backend con `.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --no-access-log` en terminales separadas.
 
 ## Qué funciona
@@ -55,7 +59,7 @@ Para detener los dos servidores: `./scripts/start-local.ps1 -Stop`. También pue
 
 - Inicio de servicios, acceso y recuperación de contraseña con token de un solo uso.
 - Acceso con teléfono vinculado y contraseña del portal; menú de cuenta y edición de nombre visible.
-- Google OIDC: cuentas verificadas de dominios `.edu.mx` crean una solicitud sin rol; Administración revisa los datos y asigna el acceso. Excepciones por correo exacto requieren configuración explícita. El botón se activa al configurar OAuth real. [Instrucciones y límites](docs/ACCESO-INSTITUCIONAL.md).
+- Google OIDC: solo cuentas verificadas de `@utdeoriental.edu.mx` crean una solicitud sin rol; Administración revisa los datos y asigna un único rol. El botón se activa al configurar OAuth real. [Instrucciones y límites](docs/ACCESO-INSTITUCIONAL.md).
 - Perfil académico, folio único y un expediente activo por estudiante.
 - Carga y reemplazo de PDF/JPG de hasta 5 MB; descarga autorizada.
 - Envío, revisión, rechazo con observación, corrección y reenvío.
@@ -92,7 +96,7 @@ npm run build
 .\.venv\Scripts\python.exe -m pytest backend/tests -q
 ```
 
-Por defecto pytest usa SQLite desechable para facilitar pruebas rápidas; **la aplicación usa PostgreSQL**. Para pruebas representativas define `TEST_DATABASE_URL` con una base desechable terminada en `_test`. Se borran los registros de esa base durante la suite. CI utiliza PostgreSQL.
+La suite integrada requiere `TEST_DATABASE_URL` con una base PostgreSQL desechable terminada en `_test`; las migraciones nuevas de grupos usan operaciones propias de PostgreSQL. La antigua alternativa SQLite ya no permite ejecutar todas las migraciones. Se borran los registros de la base de pruebas durante la suite; nunca uses la base de la aplicación. CI utiliza PostgreSQL.
 
 ```powershell
 $env:TEST_DATABASE_URL='postgresql+psycopg://usuario:clave@127.0.0.1:5432/uto_test'

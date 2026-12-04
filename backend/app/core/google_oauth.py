@@ -43,7 +43,7 @@ def options():
     client_id, secret = configuration()
     return {
         "google_enabled": bool(client_id and secret),
-        "institutional_domain": ".edu.mx",
+        "institutional_domain": "utdeoriental.edu.mx",
         "phone_enabled": True,
     }
 
