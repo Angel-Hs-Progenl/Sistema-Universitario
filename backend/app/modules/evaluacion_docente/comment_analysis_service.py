@@ -5,7 +5,7 @@ import re
 import unicodedata
 
 from .ai_service import analizar_con_ia
-
+from .groq_service import GroqRateLimitError
 
 # ===== CONFIGURACIÓN =====
 
@@ -425,9 +425,10 @@ def consolidar_temas(resultados, *, datos_sinteticos=False):
 
     Solo Groq autorizado (o datos ficticios) puede ejecutar esta etapa.
     Si falla la petición opcional, se informa mediante una advertencia y
-    se mantienen los hallazgos originales.
+    se mantienen los hallazgos originales, salvo si Groq alcanza su límite.
     """
     import warnings
+
     from .ai_service import obtener_proveedor_ia, permitir_procesamiento_externo
 
     if obtener_proveedor_ia() != "groq" or not (
@@ -479,6 +480,9 @@ def consolidar_temas(resultados, *, datos_sinteticos=False):
             destinos[origen] = destino
         if set(destinos) & set(destinos.values()):
             raise ValueError("Fusiones encadenadas o circulares.")
+    except GroqRateLimitError:
+        # Propagar el límite al router para respetar Retry-After.
+        raise
     except (RuntimeError, ValueError, TypeError, OSError):
         warnings.warn("Consolidación semántica no disponible; se conservan los temas originales.", RuntimeWarning)
         return resultados

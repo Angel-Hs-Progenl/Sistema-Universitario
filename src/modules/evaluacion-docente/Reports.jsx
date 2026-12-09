@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Download, Printer } from "lucide-react";
 import { useAuth } from "../../app/Auth";
@@ -83,7 +83,105 @@ function analysisKey(period, teacherId) {
   return JSON.stringify([String(period.id), period.version ?? null, String(teacherId)]);
 }
 
-function CommentAnalysis({ analysis, comments, admin }) {
+const QUEUE_LABELS = {
+  completado: "Completados",
+  procesando: "Procesando",
+  pendiente: "Pendientes",
+  en_espera: "En espera",
+  sin_tarea: "Sin tarea registrada",
+  fallido: "Fallidos",
+  omitido: "Omitidos",
+  no_disponible: "Sin resultados suficientes",
+};
+
+function AutomaticAnalysisProgress({ data, error, busy, message, onRegister, onRefresh, onRetry,
+  manualActive, manualProgress, onManual, onPause }) {
+  const counts = data?.conteos;
+  const automatic = data?.automatizacion_habilitada === true;
+  const eligible = data?.total_elegibles ?? 0;
+  const completed = counts?.completado ?? 0;
+  const pause = data?.segundos_pausa ?? 0;
+  return (
+    <section className="work-section no-print">
+      <h3>Análisis inteligente de evaluación docente</h3>
+      {error && <p role="alert" className="work-note">{error}</p>}
+      {!data && !error && <p className="work-help">Consultando progreso del servidor...</p>}
+      {data && (
+        <>
+          <p className="work-help">
+            {automatic ? "Automatización habilitada. El procesamiento depende del trabajador del servidor, no de esta página."
+              : "Automatización deshabilitada. Puedes usar el procesamiento manual."}
+            {" · Proveedor: "}{data.provider}
+          </p>
+          <div aria-live="polite">
+            <p><strong>{data.porcentaje_completado}%</strong> · {completed} de {eligible} docentes elegibles</p>
+            <progress aria-label="Avance de análisis guardados" max={Math.max(1, eligible)} value={completed} />
+            <dl className="work-meta">
+              {Object.entries(QUEUE_LABELS).map(([key, label]) => (
+                <div key={key}><dt>{label}</dt><dd>{counts?.[key] ?? 0}</dd></div>
+              ))}
+            </dl>
+            {eligible === 0 && <p className="work-help">No hay docentes con el mínimo de participantes requerido.</p>}
+            {pause > 0 && <p className="work-note">Proveedor en pausa por cuota. Tiempo restante al consultar: {pause} segundos.</p>}
+            {!!counts?.fallido && <p className="work-note">Hay tareas fallidas. Revisa la causa antes de solicitar un nuevo intento.</p>}
+            {!!counts?.omitido && <p className="work-help">Las tareas omitidas requieren revisar la configuración o los datos.</p>}
+          </div>
+          <details>
+            <summary className="text-link">Consultar estado por docente ({data.total_docentes})</summary>
+            <div className="work-table" role="region" aria-label="Estado de análisis por docente" tabIndex={0}>
+              <table>
+                <thead><tr><th>Docente</th><th>Estado</th><th>Intentos</th><th>Próximo intento</th></tr></thead>
+                <tbody>{data.docentes.map((teacher) => (
+                  <tr key={teacher.teacher_id}>
+                    <td>{teacher.teacher_name}</td>
+                    <td>{QUEUE_LABELS[teacher.estado] || teacher.estado}</td>
+                    <td>{teacher.intentos}</td>
+                    <td>{teacher.proximo_intento ? new Date(teacher.proximo_intento).toLocaleString("es-MX") : "—"}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </details>
+        </>
+      )}
+      <div className="work-actions">
+        {automatic && !!counts?.sin_tarea && (
+          <button type="button" className="button button-primary" disabled={busy || !!error} onClick={onRegister}>
+            {busy ? "Registrando tareas..." : "Registrar análisis pendientes"}
+          </button>
+        )}
+        {automatic && !!counts?.fallido && (
+          <button type="button" className="button button-secondary" disabled={busy || !!error} onClick={onRetry}>
+            Reintentar tareas fallidas
+          </button>
+        )}
+        {data && !automatic && !error && eligible > completed && (
+          <button type="button" className="button button-primary" disabled={busy || pause > 0} onClick={onManual}>
+            {manualActive ? "Procesando docentes..." : "Analizar docentes pendientes"}
+          </button>
+        )}
+        {manualActive && <button type="button" className="button button-secondary" onClick={onPause}>
+          Pausar después del docente actual
+        </button>}
+        <button type="button" className="button button-secondary" disabled={busy} onClick={onRefresh}>Actualizar progreso</button>
+      </div>
+      {manualProgress && (
+        <div aria-live="polite">
+          <p className="work-help">{manualProgress.mensaje}</p>
+          {manualProgress.actual && <p>Docente actual: {manualProgress.actual}</p>}
+          {manualProgress.fallos.length > 0 && <ul>{manualProgress.fallos.map((failure) => (
+            <li key={failure.id}>{failure.nombre}: {failure.mensaje}</li>
+          ))}</ul>}
+        </div>
+      )}
+      {manualActive && <p className="work-help">Mantén abierta la página durante el procesamiento manual.</p>}
+      {message && <p role="status" className="work-help">{message}</p>}
+      <p className="work-help">Consulta automática cada 15 segundos (30 segundos si ocurre un error). Los análisis guardados se conservan aunque cierres el navegador.</p>
+    </section>
+  );
+}
+
+function CommentAnalysis({ analysis, comments, admin, queued = false }) {
   const reviewed = Array.isArray(comments) ? comments : [];
   const samples = Array.isArray(analysis?.comentarios_representativos)
     ? [...new Set(analysis.comentarios_representativos.filter(
@@ -96,9 +194,11 @@ function CommentAnalysis({ analysis, comments, admin }) {
     ["Fortalezas mencionadas:", "Fortalezas identificadas"],
     ["Áreas de oportunidad:", "Áreas de oportunidad"],
     ["Temas recurrentes:", "Temas recurrentes"],
-    ["Recomendaciones sugeridas:", "Recomendaciones identificadas"],
   ];
 
+  const recommendations = Array.isArray(analysis?.recomendaciones) && analysis.recomendaciones.length
+    ? analysis.recomendaciones.filter((item) => typeof item === "string" && item.trim())
+    : get("Recomendaciones sugeridas:").split("; ").map((item) => item.trim()).filter(Boolean);
   return (
     <section className="work-section">
       <h3>Análisis de comentarios</h3>
@@ -123,6 +223,13 @@ function CommentAnalysis({ analysis, comments, admin }) {
             const value = get(prefix);
             return value && <p key={prefix}><strong>{title}:</strong> {value}</p>;
           })}
+          {recommendations.length > 0 && (
+            <>
+              <h4>Recomendaciones orientativas</h4>
+              <ul>{recommendations.map((item, index) => <li key={index}>{item}</li>)}</ul>
+              <p className="work-help">Dirección Académica debe revisar y definir los plazos, cantidades y metas antes de convertir las sugerencias en un plan de mejora.</p>
+            </>
+          )}
           <h4>Comentarios representativos</h4>
           {samples.length ? samples.map((comment) => (
             <blockquote className="work-comment" key={comment}>{comment}</blockquote>
@@ -130,9 +237,11 @@ function CommentAnalysis({ analysis, comments, admin }) {
           <p className="work-help">Análisis asistido por IA basado en comentarios revisados. Requiere revisión humana.</p>
         </>
       ) : (
-        <p className="work-help">{reviewed.length
-          ? "Selecciona Analizar con IA para generar el resumen y los comentarios representativos."
-          : "No hay comentarios publicados para este informe."}</p>
+        <p className="work-help">{queued
+          ? "El análisis está registrado en la cola automática. Se mostrará cuando esté guardado."
+          : reviewed.length
+            ? "Selecciona Analizar con IA para generar el resumen y los comentarios representativos."
+            : "No hay comentarios publicados para este informe."}</p>
       )}
       {admin && reviewed.length > 0 && (
         <details className="no-print">
@@ -164,7 +273,78 @@ export function Results() {
   }, []);
 
   const [teacherFilter, setTeacherFilter] = useState("");
+  const [queueSnapshot, setQueueSnapshot] = useState(null);
+  const [queueSaved, setQueueSaved] = useState(null);
+  const [queueRefresh, setQueueRefresh] = useState(0);
+  const [queueBusy, setQueueBusy] = useState(false);
+  const [queueMessage, setQueueMessage] = useState(null);
   const period = periods.data?.find((p) => String(p.id) === String(id));
+  const queueKey = JSON.stringify([String(id), period?.version ?? null]);
+  const queue = queueSnapshot?.key === queueKey ? queueSnapshot.data : null;
+  const queueError = queueSnapshot?.key === queueKey ? queueSnapshot.error : null;
+  const automatic = queue?.automatizacion_habilitada === true;
+
+  useEffect(() => {
+    if (!admin || !id || period?.status !== "publicado") return;
+    let cancelled = false;
+    let timer;
+    let savedSignature;
+    async function poll() {
+      let delay = 15000;
+      try {
+        const response = await api(`${BASE}/analisis-ia/cola?period_id=${encodeURIComponent(id)}`);
+        if (cancelled) return;
+        if (String(response.period_id) !== String(id) || !Array.isArray(response.docentes) || !response.conteos) {
+          throw new Error("El servidor no devolvió un progreso válido.");
+        }
+        setQueueSnapshot({ key: queueKey, data: response, error: null });
+        // Recuperar resultados guardados cuando cambian los docentes completados.
+        const signature = JSON.stringify(response.docentes.filter((d) => d.estado === "completado")
+          .map((d) => String(d.teacher_id)).sort());
+        if (signature !== savedSignature) {
+          const saved = await api(`${BASE}/analisis-ia?period_id=${encodeURIComponent(id)}`);
+          if (cancelled) return;
+          if (String(saved.period_id) !== String(id) || !Array.isArray(saved.resultados)) {
+            throw new Error("No se pudieron actualizar los análisis guardados.");
+          }
+          setQueueSaved({ key: queueKey, data: saved });
+          savedSignature = signature;
+        }
+      } catch (error) {
+        if (cancelled) return;
+        delay = 30000;
+        setQueueSnapshot((previous) => ({ key: queueKey,
+          data: previous?.key === queueKey ? previous.data : null,
+          error: error.message || "No se pudo consultar el progreso. Se reintentará." }));
+      } finally {
+        if (!cancelled) timer = setTimeout(poll, delay);
+      }
+    }
+    poll();
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [admin, id, period?.status, queueKey, queueRefresh]);
+
+  async function registerQueue(retry = false) {
+    if (!admin || !automatic || queueBusy || queueError || period?.status !== "publicado") return;
+    setQueueBusy(true);
+    setQueueMessage(null);
+    try {
+      const response = await api(`${BASE}/analisis-ia/cola${retry ? "/reintentar" : ""}?period_id=${encodeURIComponent(id)}`, { method: "POST" });
+      if (String(response.period_id) !== String(id)) throw new Error("Respuesta de periodo incorrecta.");
+      setQueueMessage({ key: queueKey, text: retry ? `Tareas reactivadas: ${response.tareas_reintentadas}.` : `Tareas nuevas registradas: ${response.tareas_nuevas}.` });
+      setQueueRefresh((value) => value + 1);
+    } catch (error) {
+      setQueueMessage({ key: queueKey, text: error.message || "No se pudieron registrar las tareas." });
+    } finally {
+      setQueueBusy(false);
+    }
+  }
+
+  function queueOwnsTeacher(teacherId) {
+    if (!admin || !automatic) return false;
+    const state = queue?.docentes.find((d) => String(d.teacher_id) === String(teacherId))?.estado;
+    return ["pendiente", "procesando", "en_espera"].includes(state);
+  }
   const visible = period && (admin || period.status === "publicado");
   const state = useAsync(
     () =>
@@ -190,14 +370,17 @@ export function Results() {
   );
   function analisisDocente(teacherId) {
     const key = analysisKey(period, teacherId);
-    if (Object.prototype.hasOwnProperty.call(analisisIA, key)) return analisisIA[key] || undefined;
-    if (String(guardadosIA.data?.period_id) !== String(id)) return undefined;
-    return guardadosIA.data?.resultados?.find(
+    if (analisisIA[key]) return analisisIA[key];
+    const saved = queueSaved?.key === queueKey ? queueSaved.data : guardadosIA.data;
+    if (String(saved?.period_id) !== String(id)) return undefined;
+    if (Object.prototype.hasOwnProperty.call(analisisIA, key) && !automatic) return undefined;
+    return saved?.resultados?.find(
       (item) => String(item.teacher_id) === String(teacherId)
     );
   }
   async function analizarDocente(teacherId, regenerar = false) {
-    if (!period || cargandoIA !== null || loteControl.current) return;
+    if (!period || cargandoIA !== null || loteControl.current || queueBusy ||
+      (queueOwnsTeacher(teacherId) && (regenerar || !analisisDocente(teacherId)?.guardado))) return;
     const key = analysisKey(period, teacherId);
     setCargandoIA(key);
     setErrorIA(null);
@@ -220,10 +403,12 @@ export function Results() {
       setErrorIA({ key, message: error.message || "No se pudo generar el análisis." });
     } finally {
       setCargandoIA(null);
+      setQueueRefresh((value) => value + 1);
     }
   }
   async function analizarTodos() {
-    if (!admin || period?.status !== "publicado" || cargandoIA !== null || loteControl.current) return;
+    if (!admin || period?.status !== "publicado" || cargandoIA !== null || loteControl.current ||
+      queueBusy || queueError || queue?.automatizacion_habilitada !== false) return;
     const control = { detener: false };
     loteControl.current = control;
     setLoteActivo(true);
@@ -275,9 +460,14 @@ export function Results() {
           }
           guardarEnVista([resultado]);
           publicar({ obtenidos: avance.obtenidos + 1 });
+          setQueueRefresh((value) => value + 1);
         } catch (error) {
           publicar({ fallos: [...avance.fallos, { id: docente.teacher_id, nombre: docente.teacher_name,
             mensaje: error.message || "No se pudo obtener el análisis." }] });
+          if (error.status === 429 || error.statusCode === 429) {
+            control.detener = true;
+            break;
+          }
         }
       }
       publicar({ actual: "", mensaje: control.detener ? "Procesamiento pausado. Puedes reanudarlo."
@@ -287,6 +477,7 @@ export function Results() {
     } finally {
       loteControl.current = null;
       setLoteActivo(false);
+      setQueueRefresh((value) => value + 1);
     }
   }
 
@@ -348,7 +539,7 @@ export function Results() {
           <Field
             as="select"
             label="Periodo de evaluación"
-            disabled={loteActivo || cargandoIA !== null}
+            disabled={loteActivo || cargandoIA !== null || queueBusy}
             value={id}
             onChange={(e) => { setTeacherFilter(""); setSelection(e.target.value); }}
           >
@@ -387,41 +578,12 @@ export function Results() {
           )}
         </div>
         {admin && period?.status === "publicado" && (
-          <section className="work-section no-print">
-            <h3>Procesamiento de análisis de IA</h3>
-            <p className="work-help">Se incluyen todos los docentes del periodo, independientemente del filtro. Se reutilizan los análisis vigentes y se respeta el mínimo de participantes.</p>
-            <div className="work-actions">
-              <button type="button" className="button button-primary"
-                disabled={loteActivo || cargandoIA !== null}
-                onClick={analizarTodos}>
-                {loteActivo ? "Procesando docentes..." : loteVisible ? "Reanudar / reintentar pendientes" : "Analizar todos los docentes"}
-              </button>
-              {loteActivo && <button type="button" className="button button-secondary"
-                onClick={() => { if (loteControl.current) loteControl.current.detener = true; }}>
-                Pausar después del docente actual
-              </button>}
-            </div>
-            {loteVisible && (
-              <div aria-live="polite">
-                <p className="work-help">{loteVisible.mensaje}</p>
-                {loteVisible.actual && <p>Docente actual: {loteVisible.actual}</p>}
-                <progress aria-label="Avance de análisis guardados" max={Math.max(1, loteVisible.total)}
-                  value={loteVisible.guardados + loteVisible.obtenidos} />
-                <dl className="work-meta">
-                  <div><dt>Docentes elegibles</dt><dd>{loteVisible.total}</dd></div>
-                  <div><dt>Recuperados al iniciar</dt><dd>{loteVisible.guardados}</dd></div>
-                  <div><dt>Resueltos durante el proceso</dt><dd>{loteVisible.obtenidos}</dd></div>
-                  <div><dt>Sin resultados suficientes</dt><dd>{loteVisible.omitidos}</dd></div>
-                  <div><dt>Pendientes (incluye fallidos)</dt><dd>{loteVisible.total - loteVisible.guardados - loteVisible.obtenidos}</dd></div>
-                  <div><dt>Fallidos</dt><dd>{loteVisible.fallos.length}</dd></div>
-                </dl>
-                {loteVisible.fallos.length > 0 && <ul>{loteVisible.fallos.map((f) => (
-                  <li key={f.id}>{f.nombre}: {f.mensaje}</li>
-                ))}</ul>}
-              </div>
-            )}
-            <p className="work-help">Mantén abierta esta página durante el proceso. Los análisis guardados se conservan si sales o recargas.</p>
-          </section>
+          <AutomaticAnalysisProgress data={queue} error={queueError} busy={queueBusy || loteActivo || cargandoIA !== null}
+            message={queueMessage?.key === queueKey ? queueMessage.text : ""}
+            onRegister={() => registerQueue()} onRetry={() => registerQueue(true)}
+            onRefresh={() => setQueueRefresh((value) => value + 1)}
+            manualActive={loteActivo} manualProgress={loteVisible} onManual={analizarTodos}
+            onPause={() => { if (loteControl.current) loteControl.current.detener = true; }} />
         )}
         {!visible ? (
           <Empty title="Resultados pendientes de publicación">
@@ -636,7 +798,8 @@ export function Results() {
                       <button
                         type="button"
                         className="button button-secondary"
-                        disabled={cargandoIA !== null || loteActivo}
+                        disabled={cargandoIA !== null || loteActivo || queueBusy ||
+                          (queueOwnsTeacher(report.teacher_id) && !analisisDocente(report.teacher_id)?.guardado)}
                         onClick={() => analizarDocente(report.teacher_id)}
                       >
                         {cargandoIA === analysisKey(period, report.teacher_id)
@@ -645,7 +808,7 @@ export function Results() {
                       </button>
                       {admin && report.published && analisisDocente(report.teacher_id)?.guardado && (
                         <button type="button" className="button button-secondary"
-                          disabled={cargandoIA !== null || loteActivo}
+                          disabled={cargandoIA !== null || loteActivo || queueBusy || queueOwnsTeacher(report.teacher_id)}
                           onClick={() => analizarDocente(report.teacher_id, true)}>
                           Regenerar análisis
                         </button>
@@ -658,6 +821,7 @@ export function Results() {
                       analysis={analisisDocente(report.teacher_id)}
                       comments={report.comments}
                       admin={admin}
+                      queued={queueOwnsTeacher(report.teacher_id)}
                     />
                     <section className="work-section">
                       <h3>Retroalimentación de Dirección Académica</h3>
