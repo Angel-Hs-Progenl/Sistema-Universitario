@@ -3,10 +3,61 @@
 import os
 import secrets
 import smtplib
+import logging
 from email.message import EmailMessage
 from pathlib import Path
-from ...core.database import DATA_DIR
+from ...core.database import DATA_DIR, SessionLocal
 from ...core.security import PRODUCTION
+from .models import ScholarshipAuditLog
+
+
+logger = logging.getLogger(__name__)
+
+
+def email_queue_status() -> str:
+    """Describe la tarea pendiente, nunca una entrega confirmada."""
+    if os.getenv("SMTP_HOST"):
+        return "queued"
+    return "unavailable" if PRODUCTION else "local_pending"
+
+
+def email_queue_message(status: str) -> str:
+    return {
+        "queued": "Envío por correo programado; aún no se confirma su entrega. Becas puede consultar el resultado en Actividad.",
+        "local_pending": "Sin SMTP: se preparará una copia local de desarrollo; no se enviará correo.",
+        "unavailable": "SMTP no configurado: no se programó el envío por correo.",
+        "not_requested": "No se programó correo para esta operación.",
+    }[status]
+
+
+def deliver_becas_email(actor_id, target_type, target_id, *args, **kwargs):
+    """Registra el resultado del intento sin revertir la operación ya guardada.
+
+    La aceptación SMTP no acredita recepción ni lectura. No persistir errores
+    del proveedor: pueden contener direcciones, credenciales o el mensaje.
+    """
+    try:
+        result = send_becas_email(*args, **kwargs)
+    except Exception:
+        result = "failed"
+    actions = {
+        "local_saved": "Correo guardado solo en buzón local",
+        "smtp_accepted": "Correo aceptado por SMTP; entrega no confirmada",
+        "smtp_partial": "Correo aceptado parcialmente por SMTP",
+        "failed": "Falló el intento de correo; revisar configuración y reenviar",
+    }
+    try:
+        with SessionLocal() as db:
+            db.add(ScholarshipAuditLog(
+                user_id=actor_id,
+                action=actions[result],
+                target_type=target_type,
+                target_id=str(target_id),
+                details=f"Estado del intento: {result}. Sin confirmación de recepción.",
+            ))
+            db.commit()
+    except Exception:
+        logger.error("No se pudo registrar el resultado del intento de correo de Becas.")
 
 
 def send_becas_email(
@@ -16,9 +67,11 @@ def send_becas_email(
     cc_emails: list[str] | None = None,
     attachment_path: Path | None = None,
     attachment_name: str | None = None,
-) -> None:
+) -> str:
     """Envía correo institucional vía SMTP o escribe respaldo en outbox en desarrollo."""
     cc_list = [e for e in (cc_emails or []) if e and e != to_email]
+    if attachment_path and not attachment_path.is_file():
+        raise FileNotFoundError("No está disponible el adjunto solicitado.")
     if not os.getenv("SMTP_HOST"):
         if PRODUCTION:
             raise RuntimeError("SMTP no configurado para el envío de correos institucionales.")
@@ -30,7 +83,7 @@ def send_becas_email(
             f"Para: {to_email}\n{cc_line}Asunto: {subject}\n{att_line}\n{body}\n",
             encoding="utf-8",
         )
-        return
+        return "local_saved"
 
     message = EmailMessage()
     message["Subject"] = subject
@@ -56,7 +109,8 @@ def send_becas_email(
             smtp.starttls()
         if os.getenv("SMTP_USER"):
             smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
-        smtp.send_message(message)
+        refused = smtp.send_message(message)
+    return "smtp_partial" if refused else "smtp_accepted"
 
 
 def build_approval_email(

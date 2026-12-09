@@ -19,3 +19,189 @@
 .validation-pending p {
   max-width: none;
 }
+
+.student-progress {
+  margin-block: 28px 36px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 28px;
+}
+.student-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 32px;
+}
+.student-progress-heading h2 {
+  margin: 8px 0 12px;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 500;
+  letter-spacing: -0.8px;
+}
+.student-progress-heading p {
+  max-width: 680px;
+}
+.student-progress-value {
+  flex-shrink: 0;
+  text-align: right;
+}
+.student-progress-value strong {
+  display: block;
+  font-size: 48px;
+  font-weight: 450;
+  line-height: 1.1;
+  letter-spacing: -2px;
+}
+.student-progress-value strong span {
+  font-size: 23px;
+}
+.student-progress-value > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.student-progress.is-complete .student-progress-value strong {
+  color: var(--green);
+}
+.student-progress > progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 24px;
+  accent-color: var(--green);
+}
+.student-progress .student-progress-explanation {
+  font-size: 12px;
+  color: var(--muted);
+  max-width: none;
+  margin: 10px 0 24px;
+}
+.student-review-areas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0 0 24px;
+}
+.student-review-areas dt {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.student-review-areas dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+}
+.student-review-pending {
+  border-top: 1px solid var(--line);
+  padding-block: 16px;
+}
+.student-review-pending summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 4px 0;
+}
+.student-review-pending ul {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+.student-review-pending li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.student-review-pending li > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.student-review-pending strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.student-review-pending span,
+.student-review-pending li p {
+  font-size: 12px;
+}
+.student-review-pending span {
+  color: var(--muted);
+}
+.student-review-pending li p {
+  margin: 6px 0 0;
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+.student-process-stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  list-style: none;
+  padding: 24px 0;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.student-process-stages li {
+  display: flex;
+  align-items: start;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.student-process-stages li > span {
+  width: 22px;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.student-process-stages small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+}
+.student-process-stages [aria-current="step"] {
+  color: var(--brand);
+  font-weight: 600;
+}
+.student-delivery {
+  border-left: 3px solid var(--green);
+  padding: 12px 16px;
+  margin-bottom: 24px;
+  background: var(--sage);
+}
+.student-delivery p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.student-progress-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+.student-progress-links > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .student-progress-heading {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .student-progress-value {
+    text-align: left;
+  }
+  .student-review-areas {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .student-review-pending li > div {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .student-process-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}

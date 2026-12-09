@@ -125,7 +125,7 @@ npm run build
 .venv/Scripts/python.exe scripts/test_check_repository.py
 ```
 
-Pytest usa SQLite temporal si no hay TEST_DATABASE_URL; la aplicación utiliza PostgreSQL. Para comprobar bloqueos/concurrencia usar una base separada y desechable cuyo nombre termine en `_test`; la suite vacía sus tablas. Nunca apuntar TEST_DATABASE_URL a una base con expedientes.
+La suite integrada requiere `TEST_DATABASE_URL` con una base PostgreSQL separada y desechable cuyo nombre termine en `_test`; la suite vacía sus tablas. Las migraciones nuevas de grupos usan operaciones de PostgreSQL, por lo que la antigua alternativa SQLite no es compatible con el historial completo. Nunca apuntar TEST_DATABASE_URL a una base con expedientes. Usa el ejemplo de configuración de pruebas del README y los mismos requisitos que CI.
 
 Preparar solamente los archivos de la entrega, revisar el diff, ejecutar `python scripts/check_repository.py --history` y hacer commit. Subir la rama y abrir PR hacia main. Incluir requisito, descripción, pruebas, límites y capturas con datos ficticios a 390/1440 px. El líder revisa e integra; no hacer push directo a main.
 

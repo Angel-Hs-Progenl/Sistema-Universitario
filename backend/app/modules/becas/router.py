@@ -13,7 +13,9 @@ from ...core.database import get_db, DATA_DIR
 from ...core.models import User, Notification, uid, now
 from ...core.security import current_user, require_role
 from .email_service import (
-    send_becas_email,
+    deliver_becas_email,
+    email_queue_message,
+    email_queue_status,
     build_approval_email,
     build_rejection_email,
     build_doc_observation_email,
@@ -70,7 +72,7 @@ def becas_officer_ids(db: Session) -> list[str]:
 
 
 def required_docs_for_application(call: ScholarshipCall, app: ScholarshipApplication) -> set[str]:
-    req: set[str] = set()
+    req: set[str] = {d["id"] for d in DOCUMENTOS if d["required"]}
     if call.modalidad == "escasos_recursos":
         req.add("anexo1_protesta")
     elif call.modalidad == "alimenticia":
@@ -93,6 +95,15 @@ def audit_becas(db: Session, user: User, action: str, target_type: str, target_i
             ip_address=ip,
         )
     )
+
+
+def queue_becas_email(tasks, db, user, target_type, target_id, *args, **kwargs):
+    status = email_queue_status()
+    audit_becas(db, user, "Correo pendiente" if status != "unavailable" else "Correo no programado",
+                target_type, str(target_id), email_queue_message(status))
+    if status != "unavailable":
+        tasks.add_task(deliver_becas_email, user.id, target_type, str(target_id), *args, **kwargs)
+    return status
 
 
 # ---------------- CATÁLOGOS Y CONVOCATORIAS ---------------- #
@@ -416,7 +427,7 @@ def publish_call_results(
                 student_percentage=a.student_percentage,
                 assigned_amount=getattr(a, "assigned_amount", None),
             )
-            tasks.add_task(send_becas_email, applicant.email, subj, body)
+            queue_becas_email(tasks, db, user, "ScholarshipApplication", a.id, applicant.email, subj, body)
             emails_queued += 1
         elif applicant.email and a.status == "rechazada":
             subj, body = build_rejection_email(
@@ -426,13 +437,13 @@ def publish_call_results(
                 periodo_actual=periodo_actual,
                 committee_notes=a.committee_notes or "No cubrió los requisitos establecidos en la convocatoria.",
             )
-            tasks.add_task(send_becas_email, applicant.email, subj, body)
+            queue_becas_email(tasks, db, user, "ScholarshipApplication", a.id, applicant.email, subj, body)
             emails_queued += 1
 
     audit_becas(
         db,
         user,
-        f"Resultados publicados y correos enviados: {call.code}",
+        f"Resultados publicados: {call.code}",
         "ScholarshipCall",
         str(call.id),
         f"Convocatoria: {call.title}, Folios evaluados: {len(rows)}, Correos en cola: {emails_queued}",
@@ -440,10 +451,11 @@ def publish_call_results(
     )
     db.commit()
     return {
-        "message": f"Resultados publicados en el portal y {emails_queued} correo(s) institucional(es) programados.",
+        "message": f"Resultados publicados en el portal. {email_queue_message(email_queue_status())}",
         "results_published": True,
         "published": True,
-        "emails_queued": emails_queued,
+        "emails_queued": emails_queued if email_queue_status() != "unavailable" else 0,
+        "email_status": email_queue_status(),
     }
 
 
@@ -739,6 +751,9 @@ class DictamenPayload(BaseModel):
     score: float | None = PydField(default=None, ge=0, le=100)
     discount_percentage: float | None = PydField(default=None, ge=0, le=100)
     student_percentage: float | None = PydField(default=None, ge=0, le=100)
+    assigned_amount: float | None = PydField(default=None, ge=0, allow_inf_nan=False)
+    verified_kardex: bool = False
+    send_email: bool = False
     version: int = PydField(ge=1)
 
 
@@ -777,7 +792,9 @@ def submit_dictamen(
             ScholarshipApplication.call_id == call.id,
             ScholarshipApplication.status.in_(("aprobada", "renovada", "concluida")),
         ))
-        if approved_count >= call.slots:
+        # CR-017 admite convocatorias sin cupo capturado (0). Solo aplicar
+        # el límite cuando el personal haya configurado uno positivo.
+        if call.slots > 0 and approved_count >= call.slots:
             raise HTTPException(409, "La convocatoria ya no tiene cupos disponibles.")
         if (payload.student_percentage is not None and payload.discount_percentage is not None
                 and abs(payload.student_percentage + payload.discount_percentage - 100) > 0.01):
@@ -787,8 +804,8 @@ def submit_dictamen(
         validated_kinds = {d.kind for d in docs if d.status == "validado"}
         if not required_kinds.issubset(validated_kinds):
             raise HTTPException(409, "No se puede aprobar la solicitud sin toda la documentación obligatoria validada.")
-        if prev_status == "recibida" and not validated_kinds and not payload.verified_kardex:
-            raise HTTPException(409, "Marca la solicitud en revisión o valida la documentación antes de aprobar.")
+        if app.status == "recibida" and not validated_kinds and not payload.verified_kardex:
+            raise HTTPException(409, "Revisa el expediente o registra el cotejo de calificaciones antes de aprobar.")
         if payload.student_percentage is not None:
             app.student_percentage = float(payload.student_percentage)
             app.discount_percentage = round(100.0 - app.student_percentage, 1)
@@ -801,13 +818,6 @@ def submit_dictamen(
         if payload.assigned_amount is not None:
             app.assigned_amount = float(payload.assigned_amount)
 
-    if hasattr(app, "version"):
-        app.version = current_version + 1
-
-    app.status = payload.decision
-    app.committee_notes = payload.committee_notes
-    if payload.score is not None:
-        app.socioeconomic_score = payload.score
     if payload.decision in ("aprobada", "rechazada"):
         app.allow_doc_edit = False
 
@@ -827,7 +837,8 @@ def submit_dictamen(
         )
     )
 
-    # Envío opcional inmediato de correo predeterminado al emitir dictamen
+    # Intento opcional posterior al commit; nunca confirma recepción.
+    mail_status = "not_requested"
     applicant = db.get(User, app.user_id)
     if payload.send_email and applicant and applicant.email:
         periodo_actual = getattr(call, "periodo_actual", "septiembre - diciembre 2026") or "septiembre - diciembre 2026"
@@ -844,7 +855,7 @@ def submit_dictamen(
                 student_percentage=app.student_percentage,
                 assigned_amount=getattr(app, "assigned_amount", None),
             )
-            tasks.add_task(send_becas_email, applicant.email, subj, body)
+            mail_status = queue_becas_email(tasks, db, user, "ScholarshipApplication", app.id, applicant.email, subj, body)
         elif payload.decision == "rechazada":
             subj, body = build_rejection_email(
                 student_name=applicant.name,
@@ -853,7 +864,7 @@ def submit_dictamen(
                 periodo_actual=periodo_actual,
                 committee_notes=payload.committee_notes,
             )
-            tasks.add_task(send_becas_email, applicant.email, subj, body)
+            mail_status = queue_becas_email(tasks, db, user, "ScholarshipApplication", app.id, applicant.email, subj, body)
 
     audit_becas(
         db,
@@ -861,13 +872,14 @@ def submit_dictamen(
         f"Dictamen emitido: {payload.decision.upper()}",
         "ScholarshipApplication",
         str(app.id),
-        f"Folio: {app.folio}, Dictaminó: {user.name}, Monto asignado: {getattr(app, 'assigned_amount', None)}, Comentario: {payload.committee_notes}",
+        f"Folio: {app.folio}, Dictaminó: {user.name}, Monto asignado: {getattr(app, 'assigned_amount', None)}, Cotejo declarado: {payload.verified_kardex}, Comentario: {payload.committee_notes}",
         request.client.host if request.client else "127.0.0.1",
     )
     db.commit()
 
     return {
-        "message": "Dictamen registrado con éxito.",
+        "message": f"Dictamen guardado. {email_queue_message(mail_status)}",
+        "email_status": mail_status,
         "status": app.status,
         "version": getattr(app, "version", 1),
     }
@@ -915,9 +927,6 @@ async def upload_document(
     if app.status not in ("recibida", "revision"):
         raise HTTPException(409, "El expediente ya fue resuelto; no acepta documentos.")
 
-    if app.status not in ("recibida", "revision"):
-        raise HTTPException(409, "El expediente ya fue dictaminado y no permite modificar documentación.")
-
     valid_kinds = {d["id"] for d in DOCUMENTOS}
     if kind not in valid_kinds:
         raise HTTPException(422, "Tipo de documento no válido.")
@@ -928,6 +937,8 @@ async def upload_document(
     ))
     if existing and existing.status == "validado":
         raise HTTPException(409, "Un documento validado no puede reemplazarse.")
+    if existing and (existing.status != "rechazado" or not app.allow_doc_edit):
+        raise HTTPException(403, "Solo puedes reemplazar un documento observado con edición autorizada por Becas.")
 
     max_bytes = (1 * 1024 * 1024) if kind == "no_adeudo" else (10 * 1024 * 1024)
     content = await file.read(max_bytes + 1)
@@ -1054,7 +1065,7 @@ def review_document(
                 observation=payload.note,
                 authorized=bool(app.allow_doc_edit),
             )
-            tasks.add_task(send_becas_email, applicant.email, subj, body)
+            queue_becas_email(tasks, db, user, "ScholarshipApplication", app.id, applicant.email, subj, body)
     else:
         db.flush()
         remaining_rejected = db.scalar(
@@ -1444,7 +1455,8 @@ def generate_payment_order(
             fecha_reinscripcion=fecha_re,
             has_attachment=False,
         )
-        tasks.add_task(send_becas_email, applicant.email, subj, body, cc_emails=becas_officer_emails(db))
+        queue_becas_email(tasks, db, user, "ScholarshipPaymentOrder", order.id,
+                         applicant.email, subj, body, cc_emails=becas_officer_emails(db))
 
     audit_becas(
         db,
@@ -1459,7 +1471,7 @@ def generate_payment_order(
 
     return {
         "id": order.id,
-        "message": "Orden de pago emitida con éxito y notificada con copia a Becas.",
+        "message": f"Orden guardada y notificaciones del portal registradas. {email_queue_message(email_queue_status())}",
         "folio_orden": folio_orden,
         "amount": monto_a_pagar,
         "student_percentage": pct_pago,
@@ -1477,17 +1489,17 @@ async def upload_payment_order_pdf(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    """Tesorería adjunta el archivo PDF de la orden generada y lo envía por correo al alumno con copia a Becas."""
+    """Tesorería guarda el PDF y programa un intento de correo con resultado auditado."""
     require_role(user, "tesoreria")
     order = db.get(ScholarshipPaymentOrder, order_id)
     if not order:
         raise HTTPException(404, "Orden de cobro no encontrada.")
 
-    content = await file.read()
+    content = await file.read(10 * 1024 * 1024 + 1)
     if len(content) > 10 * 1024 * 1024:
         raise HTTPException(413, "El archivo PDF supera el límite de 10 MB.")
     allowed_mimes = ["application/pdf", "application/x-pdf", "application/octet-stream"]
-    if not (file.filename.lower().endswith(".pdf") or file.content_type in allowed_mimes):
+    if not ((file.filename or "").lower().endswith(".pdf") or file.content_type in allowed_mimes):
         raise HTTPException(400, "Solo se permite adjuntar archivos en formato PDF.")
     if not content.startswith(b"%PDF-"):
         raise HTTPException(422, "El archivo PDF está dañado o no es válido.")
@@ -1496,10 +1508,13 @@ async def upload_payment_order_pdf(
     upload_path = DATA_DIR / "uploads" / stored_name
     upload_path.write_bytes(content)
 
-    order.order_file_name = file.filename
+    old_path = DATA_DIR / "uploads" / order.order_stored_name if order.order_stored_name else None
+    original_name = Path((file.filename or "orden.pdf").replace("\\", "/")).name[:200]
+    order.order_file_name = original_name
     order.order_stored_name = stored_name
-    order.order_mime = file.content_type or "application/pdf"
+    order.order_mime = "application/pdf"
 
+    mail_status = "not_requested"
     app = db.get(ScholarshipApplication, order.application_id)
     if app:
         db.add(
@@ -1513,7 +1528,7 @@ async def upload_payment_order_pdf(
             db.add(
                 Notification(
                     user_id=oid,
-                    message=f"Copia de Tesorería: se adjuntó y envió el PDF de la orden {order.folio_orden} ({app.folio}).",
+                    message=f"Copia de Tesorería: se adjuntó el PDF de la orden {order.folio_orden} ({app.folio}). Disponible en el portal.",
                     target_path="/becas/ordenes-cobro",
                 )
             )
@@ -1530,27 +1545,34 @@ async def upload_payment_order_pdf(
                 fecha_reinscripcion=fecha_re,
                 has_attachment=True,
             )
-            tasks.add_task(
-                send_becas_email,
+            mail_status = queue_becas_email(
+                tasks, db, user, "ScholarshipPaymentOrder", order.id,
                 applicant.email,
                 subj,
                 body,
                 cc_emails=becas_officer_emails(db),
                 attachment_path=upload_path,
-                attachment_name=file.filename,
+                attachment_name=original_name,
             )
 
     audit_becas(
         db,
         user,
-        f"PDF de orden adjuntado y enviado: {order.folio_orden}",
+        f"PDF de orden adjuntado: {order.folio_orden}",
         "ScholarshipPaymentOrder",
         str(order.id),
-        f"Archivo: {file.filename}",
+        f"Archivo: {original_name}",
         request.client.host if request.client else "127.0.0.1",
     )
-    db.commit()
-    return {"message": "Archivo PDF de orden adjuntado y enviado al estudiante con copia a Becas.", "filename": file.filename}
+    try:
+        db.commit()
+    except Exception:
+        upload_path.unlink(missing_ok=True)
+        raise
+    if old_path:
+        old_path.unlink(missing_ok=True)
+    return {"message": f"PDF guardado y disponible en el portal. {email_queue_message(mail_status)}",
+            "filename": original_name, "email_status": mail_status}
 
 
 @router.get("/ordenes-cobro/{order_id}/archivo")

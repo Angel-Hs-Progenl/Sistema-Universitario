@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import useReducedMotion from "./useReducedMotion";
+import { APP_IDENTITY } from "../../shared/identity";
 
 // Se ejecuta una vez por carga del documento; no reinicia al cambiar de módulo.
 let introduced = false;
@@ -22,7 +23,7 @@ export default function Brand() {
     return () => window.clearTimeout(timer);
   }, [intro, ready, reduced]);
   return (
-    <Link className="brand" to="/" aria-label="UT de Oriental, inicio">
+    <Link className="brand" to="/" aria-label={`${APP_IDENTITY.acronym} UT de Oriental, inicio`} title={APP_IDENTITY.fullName}>
       <span
         className={`brand-flip ${intro ? "brand-intro" : ""} ${ready ? "brand-ready" : ""}`}
         aria-hidden="true"
@@ -42,8 +43,8 @@ export default function Brand() {
         </span>
       </span>
       <span>
-        <strong>UT de Oriental</strong>
-        <small>Portal universitario</small>
+        <strong>{APP_IDENTITY.acronym}</strong>
+        <small>UT de Oriental</small>
       </span>
     </Link>
   );

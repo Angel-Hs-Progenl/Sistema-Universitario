@@ -70,6 +70,7 @@ PDFs Modulos/
 documentos-privados/
 
 # Evidencia local, temporales y cachés
+.chart-data-*/
 tmp/
 temp/
 output/

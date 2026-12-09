@@ -27,6 +27,7 @@ export default function PanelDictaminacion() {
 
   // Dictamen form state
   const [decision, setDecision] = useState("aprobada");
+  const [verifiedKardex, setVerifiedKardex] = useState(false);
   const [committeeNotes, setCommitteeNotes] = useState("");
   const [score, setScore] = useState("");
   const [studentPercentage, setStudentPercentage] = useState("");
@@ -191,7 +192,7 @@ export default function PanelDictaminacion() {
       setDocReviewMsg(
         statusVal === "validado"
           ? "Documento validado correctamente."
-          : `Observación negativa guardada${allowEdit ? " y edición autorizada para el estudiante (correo enviado)" : ""}.`
+          : `Observación guardada${allowEdit ? " y edición autorizada para el estudiante" : ""}. El aviso está disponible en el portal; consulta el intento de correo en Actividad.`
       );
       refreshDetail();
       refreshApps();
@@ -227,12 +228,15 @@ export default function PanelDictaminacion() {
         body: {
           decision,
           committee_notes: committeeNotes,
-          score: parseFloat(score) || undefined,
+          score: score === "" ? undefined : Number(score),
           student_percentage: decision === "aprobada" ? parseFloat(studentPercentage) : undefined,
+          assigned_amount: decision === "aprobada" ? Number(assignedAmount) : undefined,
+          verified_kardex: decision === "aprobada" && verifiedKardex,
+          send_email: sendEmailOnDictamen && (decision === "aprobada" || decision === "rechazada"),
           version: appDetail.version,
         },
       });
-      setDictamenSuccess("Dictamen emitido y guardado exitosamente.");
+      setDictamenSuccess("Dictamen guardado. El intento de correo, si se solicitó, se registra en Actividad.");
       refreshApps();
       refreshDetail();
       setTimeout(() => setSelectedAppId(null), 1200);
@@ -371,8 +375,9 @@ export default function PanelDictaminacion() {
                         setSelectedAppId(app.id);
                         setCommitteeNotes(app.committee_notes || "");
                         setDecision(app.status === "recibida" ? "aprobada" : app.status);
-                        setStudentPercentage(app.student_percentage != null ? String(app.student_percentage) : "53");
+                        setStudentPercentage(app.student_percentage != null ? String(app.student_percentage) : "");
                         setAssignedAmount(app.assigned_amount != null ? String(app.assigned_amount) : "");
+                        setVerifiedKardex(false);
                         setObservingDocId(null);
                         setDocNote("");
                         setDocReviewMsg("");
@@ -749,7 +754,14 @@ export default function PanelDictaminacion() {
                       checked={sendEmailOnDictamen}
                       onChange={(e) => setSendEmailOnDictamen(e.target.checked)}
                     />
-                    Enviar correo electrónico institucional predeterminado al estudiante al guardar este dictamen.
+                    Programar un intento de correo al guardar el dictamen. Sin SMTP solo se prepara una copia local.
+                  </label>
+                )}
+
+                {decision === "aprobada" && appDetail.status === "recibida" && !appDetail.documents?.some((doc) => doc.status === "validado") && (
+                  <label className="check-row">
+                    <input type="checkbox" checked={verifiedKardex} onChange={(e) => setVerifiedKardex(e.target.checked)} />
+                    Cotejé las calificaciones con la información académica autorizada. Esta declaración no sustituye los documentos obligatorios de la modalidad.
                   </label>
                 )}
 
