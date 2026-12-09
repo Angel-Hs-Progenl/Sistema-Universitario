@@ -1,9 +1,19 @@
 from datetime import datetime
 
 from sqlalchemy import (
-    Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
+
 from ...core.database import Base
 from ...core.models import now
 
@@ -303,4 +313,172 @@ class EvaluationAIAnalysis(Base):
             "input_hash",
             name="unique_evaluation_ai_analysis",
         ),
+    )
+
+
+# ===== COLA AUTOMÁTICA DE ANÁLISIS DE IA =====
+
+class EvaluationAIJob(Base):
+    """Administra las tareas persistentes de evaluación docente."""
+
+    __tablename__ = "evaluation_ai_jobs"
+
+    id: Mapped[int] = mapped_column(
+        primary_key=True,
+    )
+
+    # Periodo académico.
+    period_id: Mapped[int] = mapped_column(
+        ForeignKey("evaluation_periods.id"),
+        index=True,
+    )
+
+    # Docente pendiente de analizar.
+    teacher_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id"),
+        index=True,
+    )
+
+    # Configuración del análisis.
+    provider: Mapped[str] = mapped_column(
+        String(30),
+    )
+
+    model: Mapped[str] = mapped_column(
+        String(150),
+    )
+
+    analysis_version: Mapped[str] = mapped_column(
+        String(50),
+    )
+
+    input_hash: Mapped[str] = mapped_column(
+        String(64),
+    )
+
+    # Estado actual de la tarea.
+    status: Mapped[str] = mapped_column(
+        String(20),
+        default="pendiente",
+        server_default="pendiente",
+    )
+
+    # Cantidad de intentos realizados.
+    attempts: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
+    )
+
+    # Fecha permitida para ejecutar o reintentar.
+    next_retry_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=now,
+        server_default=func.now(),
+    )
+
+    # Permite recuperar tareas interrumpidas.
+    locked_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # Identifica al trabajador propietario de la tarea.
+    lock_token: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+    )
+
+    # Último error registrado, sin información sensible.
+    last_error: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    # Fecha de inicio del procesamiento.
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # Fecha de finalización.
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=now,
+        server_default=func.now(),
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=now,
+        onupdate=now,
+        server_default=func.now(),
+    )
+
+    __table_args__ = (
+        # Evitar tareas duplicadas.
+        UniqueConstraint(
+            "period_id",
+            "teacher_id",
+            "provider",
+            "model",
+            "analysis_version",
+            "input_hash",
+            name="unique_evaluation_ai_job",
+        ),
+
+        # Permitir únicamente estados válidos.
+        CheckConstraint(
+            "status IN ("
+            "'pendiente', "
+            "'procesando', "
+            "'en_espera', "
+            "'completado', "
+            "'fallido', "
+            "'omitido'"
+            ")",
+            name="check_evaluation_ai_job_status",
+        ),
+
+        # Evitar cantidades de intentos negativas.
+        CheckConstraint(
+            "attempts >= 0",
+            name="check_evaluation_ai_job_attempts",
+        ),
+
+        # Facilitar la búsqueda de tareas disponibles.
+        Index(
+            "ix_evaluation_ai_jobs_ready",
+            "status",
+            "next_retry_at",
+            "id",
+        ),
+    )
+
+
+class EvaluationAIProviderState(Base):
+    """Estado persistente de disponibilidad del proveedor de IA."""
+
+    __tablename__ = "evaluation_ai_provider_states"
+
+    provider: Mapped[str] = mapped_column(
+        String(30),
+        primary_key=True,
+    )
+
+    retry_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=now,
+        onupdate=now,
+        server_default=func.now(),
     )

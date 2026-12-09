@@ -1,3 +1,4 @@
+
 """Persistencia y recuperación de análisis de evaluación docente."""
 
 import hashlib
@@ -9,18 +10,17 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from ...core.models import now
-
-from .models import EvaluationAIAnalysis
-
 from .ai_service import (
     obtener_proveedor_ia,
     permitir_procesamiento_externo,
 )
-
+from .models import EvaluationAIAnalysis
 
 # ===== CONFIGURACIÓN =====
 
-ANALYSIS_VERSION = "structured-v1"
+# Versión del motor de análisis estructurado.
+# Incluye la redacción inteligente de informes con Groq.
+ANALYSIS_VERSION = "structured-v2"
 
 
 # ===== IDENTIFICACIÓN DEL PROVEEDOR =====
@@ -30,6 +30,7 @@ def obtener_configuracion_analisis():
 
     proveedor = obtener_proveedor_ia()
 
+    # Respetar la autorización de procesamiento externo.
     if proveedor == "groq" and not permitir_procesamiento_externo():
         proveedor = "ollama"
 
@@ -160,8 +161,9 @@ def guardar_analisis(
 ):
     """Guarda un análisis completo sin crear registros duplicados."""
 
+    # Conservar ValueError como contrato de validación.
     if not isinstance(resultado, dict):
-        raise ValueError("El resultado debe ser un objeto.")
+        raise ValueError("El resultado debe ser un objeto.")  # noqa: TRY004
 
     if type(comment_count) is not int or comment_count < 0:
         raise ValueError("Cantidad de comentarios inválida.")
@@ -187,11 +189,12 @@ def guardar_analisis(
         )
 
     if not isinstance(resultado.get("analisis"), str):
-        raise ValueError("El análisis no contiene texto válido.")
+        raise ValueError("El análisis no contiene texto válido.")  # noqa: TRY004
 
     if not isinstance(resultado.get("resumen_ejecutivo"), str):
-        raise ValueError("El resumen ejecutivo no es válido.")
+        raise ValueError("El resumen ejecutivo no es válido.")  # noqa: TRY004
 
+    # Convertir el análisis a JSON para almacenarlo.
     contenido = json.dumps(
         resultado,
         ensure_ascii=False,

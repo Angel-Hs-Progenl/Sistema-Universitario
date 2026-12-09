@@ -1,8 +1,12 @@
+
+"""Servicio central de inteligencia artificial."""
+
 import os
 
 from .groq_service import analizar_con_groq
 from .ollama_service import analizar_con_ollama
 
+# ===== CONFIGURACIÓN DEL PROVEEDOR =====
 
 def obtener_proveedor_ia():
     """Obtiene el proveedor configurado."""
@@ -19,15 +23,22 @@ def obtener_proveedor_ia():
     return proveedor
 
 
+# ===== PROTECCIÓN DE PRIVACIDAD =====
+
 def permitir_procesamiento_externo():
     """Comprueba si se autorizó el procesamiento externo."""
 
     return (
-        os.getenv("AI_ALLOW_EXTERNAL_EVALUATIONS", "false")
+        os.getenv(
+            "AI_ALLOW_EXTERNAL_EVALUATIONS",
+            "false",
+        )
         .strip()
         .lower() == "true"
     )
 
+
+# ===== SERVICIO CENTRAL DE IA =====
 
 def analizar_con_ia(
     texto,
@@ -44,14 +55,18 @@ def analizar_con_ia(
 
     proveedor = obtener_proveedor_ia()
 
-    if proveedor == "groq":
+    # Groq únicamente procesa datos sintéticos
+    # o información con autorización institucional.
+    if proveedor == "groq" and (
+        datos_sinteticos or permitir_procesamiento_externo()
+    ):
+        return analizar_con_groq(
+            texto,
+            formato_json=formato_json,
+        )
 
-        if datos_sinteticos or permitir_procesamiento_externo():
-            return analizar_con_groq(
-                texto,
-                formato_json=formato_json,
-            )
-
+    # Utilizar el proveedor local cuando no se
+    # permite el procesamiento externo.
     return analizar_con_ollama(
         texto,
         formato_json=formato_json,

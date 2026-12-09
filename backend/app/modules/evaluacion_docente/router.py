@@ -6,50 +6,62 @@ import json
 import os
 import re
 import unicodedata
-from difflib import SequenceMatcher
 from collections import defaultdict
 from datetime import datetime, timezone
+from difflib import SequenceMatcher
 from typing import Literal
 
-
-from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
-from openpyxl import load_workbook, Workbook
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from ...core.database import get_db
-from ...core.models import User, AccountEvent, Notification, now
-from ...core.security import current_user, require_role, PRODUCTION
+from ...core.models import AccountEvent, Notification, User, now
+from ...core.security import PRODUCTION, current_user, require_role
 from .ai_service import analizar_con_ia as _analizar_con_proveedor
+from .analysis_provider_quota_service import segundos_de_pausa
+from .analysis_queue_service import registrar_tarea
+from .analysis_storage_service import (
+    buscar_analisis_guardado,
+    generar_input_hash,
+    guardar_analisis,
+    obtener_configuracion_analisis,
+    recuperar_resultado,
+)
 from .comment_analysis_service import (
-    analizar_comentarios,
     agrupar_temas,
+    analizar_comentarios,
     normalizar_tema,
 )
-from .analysis_storage_service import (
-    obtener_configuracion_analisis,
-    generar_input_hash,
-    buscar_analisis_guardado,
-    recuperar_resultado,
-    guardar_analisis,
-)
-from .ollama_service import analizar_con_ollama
+from .groq_service import GroqRateLimitError
 from .models import (
-    Questionnaire,
-    Period,
-    Assignment,
-    Submission,
-    ImprovementPlan,
     AcademicFeedback,
     AcademicGroup,
-    GroupSubject,
+    Assignment,
+    EvaluationAIJob,
     GroupEnrollment,
+    GroupSubject,
+    ImprovementPlan,
+    Period,
+    Questionnaire,
+    Submission,
 )
+from .ollama_service import analizar_con_ollama
+from .report_analysis_service import redactar_informe
 
 
 # ===== ACCESO Y UTILIDADES =====
@@ -1019,6 +1031,8 @@ def transition_period(period_id: int, payload: PeriodTransition, user=Depends(ev
         teachers = db.scalars(select(Assignment.teacher_id).where(Assignment.period_id == period.id).distinct())
         for teacher_id in teachers:
             db.add(Notification(user_id=teacher_id, message=f"Ya puedes consultar los resultados publicados de {period.title}. Se aplica el umbral de privacidad configurado.", target_path=f"/evaluacion-docente/docente/resultados?periodo={period.id}"))
+    if payload.status == "publicado":
+        _encolar_periodo_ia(db, period)
     commit(db)
     return {"status": period.status, "version": period.version}
 
@@ -2156,6 +2170,11 @@ def generar_analisis_ia(
         if teacher_id is None:
             raise HTTPException(422, "Selecciona un docente para regenerar el análisis.")
 
+    return _generar_analisis_reportes(period_id, disponibles, db, regenerar=regenerar)
+
+
+def _generar_analisis_reportes(period_id, disponibles, db, *, regenerar=False):
+    """Lógica interna: recibe reportes previamente autorizados y disponibles."""
     analisis = []
     for reporte in disponibles:
         secciones = reporte["sections"]
@@ -2204,6 +2223,12 @@ def generar_analisis_ia(
                 resultados, fortalezas, mejoras, recurrentes = (
                     _procesar_comentarios_estructurados(comentarios)
                 )
+            except GroqRateLimitError as error:
+                raise HTTPException(
+                    status_code=429,
+                    detail="Se alcanzó el límite de Groq. Intenta nuevamente más tarde.",
+                    headers={"Retry-After": str(error.retry_after)},
+                ) from error
             except (RuntimeError, ValueError) as error:
                 raise HTTPException(
                     503, "No fue posible completar el análisis estructurado de comentarios."
@@ -2265,8 +2290,9 @@ def generar_analisis_ia(
                 recomendaciones_vistas.add(clave)
                 recomendaciones.append(evidencia)
 
+        recomendaciones_lista = recomendaciones[:5]
         texto_recomendaciones = (
-            "; ".join(recomendaciones[:5])
+            "; ".join(recomendaciones_lista)
             if recomendaciones
             else "No se identificaron solicitudes de mejora con evidencia verificable."
         )
@@ -2278,6 +2304,52 @@ def generar_analisis_ia(
             len(comentarios),
             respuestas_validas,
         )
+
+        # ===== REDACCIÓN INTELIGENTE CON GROQ =====
+
+        if (
+            motor == "structured"
+            and comentarios
+            and (fortalezas or mejoras)
+            and obtener_configuracion_analisis()["provider"] == "groq"
+        ):
+            try:
+                informe = redactar_informe(
+                    fortalezas,
+                    mejoras,
+                    recurrentes,
+                    len(comentarios),
+                    datos_sinteticos=False,
+                )
+
+                resumen_ejecutivo = informe["resumen_ejecutivo"]
+
+                recomendaciones_lista = informe["recomendaciones"]
+                texto_recomendaciones = (
+                    "; ".join(recomendaciones_lista)
+                    if informe["recomendaciones"]
+                    else "No se identificaron áreas de oportunidad."
+                )
+
+            except GroqRateLimitError as error:
+                raise HTTPException(
+                    status_code=429,
+                    detail="Groq alcanzó su límite durante la generación del informe.",
+                    headers={"Retry-After": str(error.retry_after)},
+                ) from error
+            except (RuntimeError, ValueError, TypeError) as error:
+                raise HTTPException(
+                    503,
+                    "No fue posible generar el informe ejecutivo con IA.",
+                ) from error
+
+        if 0 < len(comentarios) < 5:
+            resumen_ejecutivo += (
+                " El número de comentarios es reducido, "
+                "por lo que los hallazgos son orientativos "
+                "y no representan necesariamente a todos "
+                "los estudiantes."
+            )
 
         preguntas_oportunidad = [
             pregunta for pregunta in reporte.get("questions", [])
@@ -2317,6 +2389,7 @@ def generar_analisis_ia(
             "teacher_id": reporte["teacher_id"],
             "analisis": texto,
             "resumen_ejecutivo": resumen_ejecutivo,
+            "recomendaciones": recomendaciones_lista,
             "comentarios_representativos": comentarios_representativos,
             "total_comentarios_analizados": len(comentarios),
             "respuestas_validas": respuestas_validas,
@@ -2328,6 +2401,275 @@ def generar_analisis_ia(
             resultado = _leer_analisis_vigente(db, clave_cache)
         analisis.append(resultado)
     return {"resultados": analisis}
+
+
+# ===== REGISTRO AUTOMÁTICO DE TAREAS DE IA =====
+
+def _cola_ia_habilitada():
+    """Comprueba si el procesamiento automático está habilitado."""
+
+    return (
+        os.getenv(
+            "AI_AUTO_ANALYSIS_ENABLED", "false"
+        ).strip().lower() == "true"
+        and os.getenv(
+            "AI_COMMENT_ENGINE", "legacy"
+        ).strip().lower() == "structured"
+    )
+
+
+def _encolar_periodo_ia(db, periodo):
+    """Registra análisis pendientes sin ejecutar el proveedor de IA."""
+
+    if not _cola_ia_habilitada():
+        return 0
+
+    if periodo.status != "publicado":
+        return 0
+
+    docentes = db.scalars(
+        select(Assignment.teacher_id)
+        .join(User, User.id == Assignment.teacher_id)
+        .where(
+            Assignment.period_id == periodo.id,
+            User.role == "docente",
+        )
+        .distinct()
+    ).all()
+
+    registradas = 0
+
+    for teacher_id in docentes:
+
+        reporte = results_for(
+            db,
+            periodo,
+            teacher_id,
+        )
+
+        # Respetar el umbral de privacidad.
+        if not reporte["available"]:
+            continue
+
+        comentarios = _comentarios_para_analisis(reporte)
+
+        clave = _clave_analisis(
+            periodo.id,
+            reporte,
+            comentarios,
+        )
+
+        # No repetir análisis que ya están guardados.
+        if _leer_analisis_vigente(db, clave) is not None:
+            continue
+
+        identificador = registrar_tarea(
+            db,
+            **clave,
+        )
+
+        if identificador is not None:
+            registradas += 1
+
+    return registradas
+
+
+@router.post("/analisis-ia/cola")
+def encolar_periodo_ia(
+    period_id: int,
+    user=Depends(evaluation_user),
+    db: Session = Depends(get_db),
+):
+    """Registra análisis pendientes de un periodo publicado."""
+    require_role(user, "administrador")
+    periodo = period_record(db, period_id, True)
+    if periodo.status != "publicado":
+        raise HTTPException(409, "El periodo debe estar publicado.")
+    if not _cola_ia_habilitada():
+        raise HTTPException(409, "El procesamiento automático de IA está deshabilitado.")
+
+    registradas = _encolar_periodo_ia(db, periodo)
+    commit(db)
+    return {
+        "period_id": period_id,
+        "tareas_nuevas": registradas,
+        "message": "Registro de tareas finalizado.",
+    }
+
+
+@router.post("/analisis-ia/cola/reintentar")
+def reintentar_analisis_ia(
+    period_id: int,
+    user=Depends(evaluation_user),
+    db: Session = Depends(get_db),
+):
+    """Rehabilita solo tareas fallidas vigentes sin tocar la pausa del proveedor."""
+    require_role(user, "administrador")
+    periodo = period_record(db, period_id, True)
+    if periodo.status != "publicado" or not _cola_ia_habilitada():
+        raise HTTPException(409, "Requiere un periodo publicado y automatización habilitada.")
+
+    reintentadas = 0
+    for reporte in results(period_id, None, user, db):
+        if not reporte["available"]:
+            continue
+        clave = _clave_analisis(period_id, reporte, _comentarios_para_analisis(reporte))
+        if _leer_analisis_vigente(db, clave) is not None:
+            continue
+        tarea = db.scalar(
+            select(EvaluationAIJob).filter_by(**clave).where(
+                EvaluationAIJob.status.in_(("fallido", "completado")),
+            ).with_for_update()
+        )
+        if tarea is None:
+            continue
+        # También se puede recuperar una tarea completada cuyo resultado falta.
+        # No modificar las reservas activas ni adelantar los reintentos de cuota.
+        if _leer_analisis_vigente(db, clave) is not None:
+            continue
+        fecha = now()
+        tarea.status = "pendiente"
+        tarea.attempts = 0
+        tarea.next_retry_at = fecha
+        tarea.locked_until = None
+        tarea.lock_token = None
+        tarea.last_error = None
+        tarea.started_at = None
+        tarea.finished_at = None
+        tarea.updated_at = fecha
+        reintentadas += 1
+
+    if reintentadas:
+        event(db, user, f"EVD reintento IA periodo {period_id}: {reintentadas}")
+    commit(db)
+    return {"period_id": period_id, "tareas_reintentadas": reintentadas}
+
+
+def _notificar_fin_cola_ia(db, periodo, tarea):
+    """Notifica al cerrar el último trabajo vigente, dentro de su transacción."""
+    if periodo is None or periodo.status != "publicado":
+        return
+    docentes = db.scalars(
+        select(Assignment.teacher_id).join(User, User.id == Assignment.teacher_id).where(
+            Assignment.period_id == periodo.id, User.role == "docente",
+        ).distinct()
+    ).all()
+    elegibles = 0
+    tarea_vigente = False
+    for teacher_id in docentes:
+        reporte = results_for(db, periodo, teacher_id)
+        if not reporte["available"]:
+            continue
+        elegibles += 1
+        clave = _clave_analisis(periodo.id, reporte, _comentarios_para_analisis(reporte))
+        if _leer_analisis_vigente(db, clave) is None:
+            return
+        trabajo = db.scalar(select(EvaluationAIJob).filter_by(**clave))
+        if trabajo is not None:
+            if trabajo.status in ("pendiente", "procesando", "en_espera"):
+                return
+            if trabajo.id == tarea["id"] and trabajo.status == "completado":
+                tarea_vigente = True
+    if not elegibles or not tarea_vigente:
+        return
+    # Solo una notificación por administrador y periodo mientras exista el aviso.
+    # El trabajador finaliza la reserva y genera estos avisos de forma atómica.
+    mensaje = f"Finalizó el análisis automático de IA del periodo {periodo.title}."
+    ruta = f"/evaluacion-docente/direccion/resultados?periodo={periodo.id}"
+    administradores = db.scalars(select(User.id).where(User.role == "administrador")).all()
+    existentes = set(db.scalars(select(Notification.user_id).where(
+        Notification.target_path == ruta, Notification.message == mensaje,
+    )).all())
+    db.add_all([
+        Notification(user_id=admin_id, message=mensaje, target_path=ruta)
+        for admin_id in administradores if admin_id not in existentes
+    ])
+
+
+@router.get("/analisis-ia/cola")
+def consultar_progreso_ia(
+    period_id: int,
+    user=Depends(evaluation_user),
+    db: Session = Depends(get_db),
+):
+    """Consulta el progreso vigente sin generar análisis ni modificar la cola."""
+    require_role(user, "administrador")
+    periodo = period_record(db, period_id)
+    if periodo.status != "publicado":
+        raise HTTPException(409, "El periodo debe estar publicado.")
+    if os.getenv("AI_COMMENT_ENGINE", "legacy").strip().lower() != "structured":
+        raise HTTPException(409, "El progreso de IA requiere el motor estructurado.")
+
+    configuracion = obtener_configuracion_analisis()
+    tareas = db.scalars(
+        select(EvaluationAIJob).where(
+            EvaluationAIJob.period_id == period_id,
+            EvaluationAIJob.provider == configuracion["provider"],
+            EvaluationAIJob.model == configuracion["model"],
+            EvaluationAIJob.analysis_version == configuracion["analysis_version"],
+        )
+    ).all()
+    por_clave = {(t.teacher_id, t.input_hash): t for t in tareas}
+    pausa = segundos_de_pausa(db, provider=configuracion["provider"])
+    fecha = now()
+    conteos = dict.fromkeys(
+        ("sin_tarea", "pendiente", "procesando", "en_espera", "completado",
+         "fallido", "omitido", "no_disponible"),
+        0,
+    )
+    docentes = []
+    reportes = sorted(
+        results(period_id, None, user, db),
+        key=lambda r: (r["teacher_name"].casefold(), r["teacher_id"]),
+    )
+    for reporte in reportes:
+        item = {
+            "teacher_id": reporte["teacher_id"],
+            "teacher_name": reporte["teacher_name"],
+            "estado": "no_disponible",
+            "intentos": 0,
+            "proximo_intento": None,
+        }
+        if reporte["available"]:
+            clave = _clave_analisis(
+                period_id, reporte, _comentarios_para_analisis(reporte)
+            )
+            tarea = por_clave.get((reporte["teacher_id"], clave["input_hash"]))
+            guardado = _leer_analisis_vigente(db, clave) is not None
+            if tarea is not None:
+                item["intentos"] = tarea.attempts
+            if guardado:
+                # Un análisis manual o recuperado también cuenta como completado.
+                item["estado"] = "completado"
+            elif tarea is None:
+                item["estado"] = "sin_tarea"
+            elif tarea.status == "completado":
+                # No declarar éxito si falta el resultado persistido vigente.
+                item["estado"] = "fallido"
+            elif tarea.status == "procesando" and (
+                tarea.locked_until is None or tarea.locked_until <= fecha
+            ):
+                item["estado"] = "pendiente"
+            else:
+                item["estado"] = tarea.status
+                if tarea.status == "en_espera":
+                    item["proximo_intento"] = tarea.next_retry_at
+        conteos[item["estado"]] += 1
+        docentes.append(item)
+
+    elegibles = len(docentes) - conteos["no_disponible"]
+    porcentaje = round(conteos["completado"] * 100 / elegibles, 1) if elegibles else 0
+    return {
+        "period_id": period_id,
+        "automatizacion_habilitada": _cola_ia_habilitada(),
+        "provider": configuracion["provider"],
+        "segundos_pausa": pausa,
+        "total_docentes": len(docentes),
+        "total_elegibles": elegibles,
+        "porcentaje_completado": porcentaje,
+        "conteos": conteos,
+        "docentes": docentes,
+    }
 
 
 # ===== PROCESAMIENTO MASIVO DE ANALISIS =====
