@@ -56,7 +56,7 @@ Alta de usuario (la contraseña se solicita oculta, no va en argumentos):
 
 Este comando sirve para provisionar la primera cuenta administradora y cuentas con contraseña del portal. Las personas nuevas que entran con Google usan **Acceso y roles** (`/administracion`): Administración revisa su solicitud, registra el dictamen y asigna el rol. Las cuentas creadas por Google no tienen contraseña del portal. Las cuentas demo permanecen solo en desarrollo.
 
-Solo se admiten identidades Google verificadas del dominio exacto `utdeoriental.edu.mx`; otros `.edu.mx` y la configuración heredada de excepciones no habilitan el acceso. El estado de registro no otorga permisos hasta que Administración aprueba.
+Por defecto, solo se admiten identidades Google verificadas del dominio exacto `utdeoriental.edu.mx`. Las excepciones futuras se configuran por correo individual en `GOOGLE_EXCEPTION_EMAILS`; otros `.edu.mx` no se admiten automáticamente. El estado de registro no otorga permisos hasta que Administración aprueba.
 
 ### Correo de Becas y PDF de órdenes
 

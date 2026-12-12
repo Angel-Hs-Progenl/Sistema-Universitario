@@ -1,5 +1,13 @@
 # Plan de trabajo con metodología de cascada
 
+## Registro CR-005 · Preparación de Google en servidor
+
+12 de diciembre de 2026. El líder confirma `@utdeoriental.edu.mx` como único dominio habilitado por defecto y prevé excepciones individuales aún no definidas. `GOOGLE_EXCEPTION_EMAILS` queda vacío por defecto y solo acepta correos exactos verificados; cada nueva identidad conserva la revisión administrativa sin rol automático. Se añade una comprobación de configuración y conteos de cuentas ficticias/administradores que no altera la base ni muestra secretos. La activación real depende de HTTPS, cliente OAuth web institucional, proxy y prueba externa; esta comprobación local no constituye aprobación institucional.
+
+## Registro CR-010 · Conservación de grupos al migrar
+
+12 de diciembre de 2026. La base local de demostración conserva cuatro asignaciones de Evaluación docente con nombre de grupo. La revisión pendiente `c7efe46543bb` eliminaba esa columna y `4fd1fbdfb643` la recreaba vacía. Se corrige la ruta de actualización para mantener el nombre histórico mientras se añade la referencia opcional al grupo académico; la revisión posterior solo ajusta nulabilidad o agrega la columna a instalaciones que ya ejecutaron la versión anterior. No se infiere un `group_id` para registros antiguos. Antes de actualizar la base local se respalda y se verifica en una base de prueba PostgreSQL; no se limpian expedientes ni se borran asignaciones.
+
 El proyecto usa cascada con entregables revisables y control explícito de cambios. La implementación inicial sirve para validar la propuesta de requisitos y diseño con la universidad. No convierte esas fases en aprobadas: la línea base debe ser ratificada por el líder y las áreas usuarias antes de usar expedientes reales.
 
 ## Fases y puertas de aprobación

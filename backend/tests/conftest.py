@@ -24,6 +24,7 @@ os.environ["APP_ENV"] = "test"
 # Never inherit live OAuth/SMTP credentials from a developer's .env.
 os.environ["GOOGLE_CLIENT_ID"] = ""
 os.environ["GOOGLE_CLIENT_SECRET"] = ""
+os.environ["GOOGLE_EXCEPTION_EMAILS"] = ""
 os.environ["SMTP_HOST"] = ""
 os.environ["SMTP_PASSWORD"] = ""
 os.environ["APP_ORIGIN"] = "http://127.0.0.1:5173"

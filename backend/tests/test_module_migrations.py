@@ -126,12 +126,33 @@ if start:
                  name='Cuenta ficticia de migración', role='estudiante',
                  password='!no-login', profile='{}', display='',
                  created=datetime.now(timezone.utc)))
+        if start == '0013_google_access_review':
+            # The group label existed before the academic-group link. It must
+            # survive every pending migration without mapping it by guesswork.
+            conn.execute(text('''INSERT INTO evaluation_questionnaires
+                (id, title, version, definition, created_at)
+                VALUES (9001, 'Cuestionario ficticio', 1, '{}', :created)'''),
+                dict(created=datetime.now(timezone.utc)))
+            conn.execute(text('''INSERT INTO evaluation_periods
+                (id, title, questionnaire_id, start_date, end_date,
+                 status, minimum_responses, version, created_at)
+                VALUES (9001, 'Periodo ficticio', 9001, :created, :created,
+                        'borrador', 2, 1, :created)'''),
+                dict(created=datetime.now(timezone.utc)))
+            conn.execute(text('''INSERT INTO evaluation_assignments
+                (id, period_id, student_id, teacher_id, subject, group_name)
+                VALUES (9001, 9001, 'migration-fixture', 'migration-fixture',
+                        'Materia ficticia', 'Grupo ficticio A')'''))
 command.upgrade(c, 'head')
 command.check(c)
 if start:
     with engine.connect() as conn:
         row = conn.execute(text("SELECT email, role, access_status FROM users WHERE id='migration-fixture'")).one()
         assert tuple(row) == ('migration@example.invalid', 'estudiante', 'approved')
+        if start == '0013_google_access_review':
+            group = conn.execute(text('''SELECT group_name, group_id
+                FROM evaluation_assignments WHERE id=9001''')).one()
+            assert tuple(group) == ('Grupo ficticio A', None)
 engine.dispose()
 """
 
