@@ -527,7 +527,9 @@ def signing_identity():
     ), certificate.public_bytes(serialization.Encoding.PEM).decode()
 
 
-@pytest.mark.parametrize("invalid", [None, "audience", "issuer", "expiry", "signature"])
+@pytest.mark.parametrize(
+    "invalid", [None, "audience", "issuer", "expiry", "future", "signature"]
+)
 def test_google_library_checks_signature_audience_issuer_and_expiry(
     signing_identity, monkeypatch, invalid
 ):
@@ -544,7 +546,9 @@ def test_google_library_checks_signature_audience_issuer_and_expiry(
     if invalid == "issuer":
         payload["iss"] = "https://invalid.example"
     if invalid == "expiry":
-        payload.update(iat=int(time.time()) - 200, exp=int(time.time()) - 100)
+        payload.update(iat=int(time.time()) - 360, exp=int(time.time()) - 180)
+    if invalid == "future":
+        payload.update(iat=int(time.time()) + 180, exp=int(time.time()) + 360)
     token = jwt.encode(signer, payload).decode()
     if invalid == "signature":
         parts = token.split(".")

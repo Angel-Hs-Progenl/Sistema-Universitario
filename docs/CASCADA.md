@@ -1,5 +1,9 @@
 # Plan de trabajo con metodología de cascada
 
+## Registro CR-005 · Prueba local de Google Workspace
+
+12 de diciembre de 2026. Se configuró un cliente OAuth web en un proyecto de la organización para `http://127.0.0.1:5173/api/v1/auth/google/callback`; sus credenciales se guardaron solo en el `.env` local ignorado por Git. La primera prueba real llegó a Google, pero la biblioteca rechazó el token por un desfase breve del reloj. Se permite un margen de 120 segundos en la validación temporal del token firmado y se registra únicamente una categoría de error sin tokens ni datos de la cuenta. La repetición de la prueba llegó a la solicitud de acceso: Google verificó el correo y la aplicación dejó la cuenta nueva pendiente de revisión administrativa. Esto valida el flujo local, no habilita el servidor Ubuntu ni acredita una implantación institucional.
+
 ## Registro CR-005 · Preparación de Google en servidor
 
 12 de diciembre de 2026. El líder confirma `@utdeoriental.edu.mx` como único dominio habilitado por defecto y prevé excepciones individuales aún no definidas. `GOOGLE_EXCEPTION_EMAILS` queda vacío por defecto y solo acepta correos exactos verificados; cada nueva identidad conserva la revisión administrativa sin rol automático. Se añade una comprobación de configuración y conteos de cuentas ficticias/administradores que no altera la base ni muestra secretos. La activación real depende de HTTPS, cliente OAuth web institucional, proxy y prueba externa; esta comprobación local no constituye aprobación institucional.

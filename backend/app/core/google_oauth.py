@@ -5,6 +5,7 @@ Google proves identity. Existing users/roles and the HttpOnly session remain our
 
 import base64
 import hashlib
+import logging
 import os
 import secrets
 import time
@@ -17,7 +18,7 @@ from sqlalchemy import select, delete
 from sqlalchemy.orm import Session as DBSession
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
-from google.auth.exceptions import GoogleAuthError
+from google.auth.exceptions import GoogleAuthError, InvalidValue
 
 from .database import get_db
 from .identity import safe_next, validate_google_claims
@@ -26,6 +27,7 @@ from .security import ORIGIN, PRODUCTION, digest, rate_limit
 from .sessions import establish_session
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Identidad"])
+logger = logging.getLogger(__name__)
 COOKIE = "oauth_browser"
 COOKIE_PATH = "/api/v1/auth/google"
 
@@ -126,8 +128,10 @@ def exchange_and_verify(code, verifier, client_id, secret):
         kwargs["timeout"] = 10
         return google_requests.Request()(*args, **kwargs)
 
-    # Google's library checks signature, audience, issuer and expiry. Never decode without verification.
-    return id_token.verify_oauth2_token(token, certificate_request, audience=client_id)
+    # Google's library checks signature, audience, issuer and expiry. Allow brief clock drift.
+    return id_token.verify_oauth2_token(
+        token, certificate_request, audience=client_id, clock_skew_in_seconds=120
+    )
 
 
 def failure(code):
@@ -169,8 +173,27 @@ def callback(
         return failure("unavailable")
     try:
         claims = exchange_and_verify(code, verifier, client_id, secret)
+    except httpx.HTTPStatusError as exc:
+        logger.warning("Google OAuth token exchange returned HTTP %s", exc.response.status_code)
+        return failure("denied")
+    except InvalidValue as exc:
+        message = str(exc)
+        reason = (
+            "clock-early" if message.startswith("Token used too early")
+            else "clock-expired" if message.startswith("Token expired")
+            else "audience" if message.startswith("Token has wrong audience")
+            else "algorithm" if "algorithm" in message.lower()
+            else "other"
+        )
+        logger.warning("Google OAuth token verification failed: %s", reason)
+        return failure("denied")
+    except (ValueError, GoogleAuthError, httpx.HTTPError) as exc:
+        logger.warning("Google OAuth token verification failed: %s", type(exc).__name__)
+        return failure("denied")
+    try:
         email, sub = validate_google_claims(claims, nonce)
-    except (HTTPException, ValueError, GoogleAuthError, httpx.HTTPError):
+    except HTTPException:
+        logger.warning("Google OAuth claims did not meet the access policy")
         return failure("denied")
     user = db.scalar(select(User).where(User.google_sub == sub).with_for_update())
     if user and user.email != email:
