@@ -1,0 +1,425 @@
+[
+  {
+    "code": "ASyP",
+    "name": "Agricultura Sustentable y Protegida",
+    "level": "TSU",
+    "terms": {
+      "1": [
+        "Botánica",
+        "Comunicación y Habilidades Digítales",
+        "Desarrollo humano y valores",
+        "Fundamentos matemáticos",
+        "Inglés I",
+        "Química Agrícola",
+        "Sustentabilidad agrícola"
+      ],
+      "4": [
+        "Agricultura Protegida",
+        "Cálculo de Varias Variables",
+        "Fertirrigación",
+        "Fitopatología",
+        "Inglés IV",
+        "Manejo de Malezas",
+        "Ética Profesional"
+      ]
+    }
+  },
+  {
+    "code": "IASyP",
+    "name": "Agricultura Sustentable y Protegida",
+    "level": "ING",
+    "terms": {
+      "7": [
+        "Administración de proyectos agricolas",
+        "Control de variables agroclimatológicas",
+        "Diseños experimentales",
+        "Habilidades Gerenciales",
+        "Inglés VI",
+        "Legislación y certificación agrícola",
+        "Nutrición vegetal"
+      ],
+      "10": [
+        "Agrónica",
+        "Diseño de sistemas agrícolas II",
+        "Diseños experimentales",
+        "Inglés IX",
+        "Integradora",
+        "Manejo postcosecha",
+        "Negociación Empresarial"
+      ]
+    }
+  },
+  {
+    "code": "LCS",
+    "name": "Cadena de Suministro",
+    "level": "TSU",
+    "terms": {
+      "1": [
+        "Administración y Principios de Economía",
+        "Comunicación y Habilidades Digítales",
+        "Desarrollo Humano y Valores",
+        "Fundamentos de la Cadena de Suministro",
+        "Fundamentos Matemáticos",
+        "Inglés I",
+        "Probabilidad y Estadística"
+      ],
+      "4": [
+        "Administración de materiales de producción",
+        "Administración y control de inventarios",
+        "Cálculo de Varias Variables",
+        "Geografía e infraestructura logística",
+        "Inglés IV",
+        "Pronosticos en la cadena de suministro",
+        "Ética Profesional"
+      ]
+    }
+  },
+  {
+    "code": "CADA",
+    "name": "Clasificación Arancelaria y Despacho Aduanero",
+    "level": "TSU",
+    "terms": {
+      "1": [
+        "Comunicación y Habilidades Digítales",
+        "Desarrollo humano y valores",
+        "Fundamentos matemáticos",
+        "Inglés I",
+        "Introduccion a la logística",
+        "Introducción a la normatividad del comercio internacional",
+        "Introducción a negocios internacionales"
+      ],
+      "4": [
+        "Clasificación Arancelaria II",
+        "Financiamiento y formas de pago internacional",
+        "Infracciones y sanciones",
+        "Inglés IV",
+        "Introducción a pedimentos",
+        "Tecnologías Aplicadas al proceso de importación y exportación",
+        "Ética Profesional"
+      ]
+    }
+  },
+  {
+    "code": "LCIA",
+    "name": "Comercio Internacional y Aduanas",
+    "level": "LIC",
+    "terms": {
+      "7": [
+        "Comercio Sostenible",
+        "Derecho internacional",
+        "Envase y embalaje",
+        "Habilidades Gerenciales",
+        "Inglés VI",
+        "Investigación de operaciones",
+        "Logística internacional"
+      ]
+    }
+  },
+  {
+    "code": "IDGS",
+    "name": "Desarrollo y Gestión de Software",
+    "level": "ING",
+    "terms": {
+      "10": [
+        "Aplicaciones web progresivas",
+        "Gestión del proceso de desarrollo de software",
+        "Inglés IX",
+        "Integradora",
+        "Negociación Empresarial",
+        "Optativa (Creación de videojuegos)"
+      ]
+    }
+  },
+  {
+    "code": "LDGRL",
+    "name": "Diseño y Gestión de Redes Logísticas",
+    "level": "LIC",
+    "terms": {
+      "10": [
+        "Evaluación de la cadena de suministro",
+        "Evaluación económica financiera",
+        "Inglés IX",
+        "Integradora",
+        "Negociación Empresarial",
+        "Relaciones de la cadena de suministros",
+        "Simulación de redes de suministros"
+      ]
+    }
+  },
+  {
+    "code": "LE",
+    "name": "Enfermería",
+    "level": "LIC",
+    "terms": {
+      "1": [
+        "Anatomía y fisiologia I",
+        "Biología",
+        "Comunicación y Habilidades Digítales",
+        "Desarrollo Humano y Valores",
+        "Epistemologia en enfermeria",
+        "Fundamentos de enfermería I",
+        "Inglés I"
+      ],
+      "4": [
+        "Clínica de primer nivel (enfermería comunitaria)",
+        "Educación para la salud",
+        "Habilidades socioemocionales y manejo de conflictos",
+        "Inglés IV",
+        "Matemáticas",
+        "Microbiología y parasitología",
+        "Patología II"
+      ]
+    }
+  },
+  {
+    "code": "IA",
+    "name": "Inteligencia Artificial",
+    "level": "TSU",
+    "terms": {
+      "1": [
+        "Comunicación y Habilidades Digítales",
+        "Desarrollo Humano y valores",
+        "Fundamentos de programación",
+        "Fundamentos de redes",
+        "Fundamentos Matemáticos",
+        "Física",
+        "Inglés I"
+      ]
+    }
+  },
+  {
+    "code": "ILO",
+    "name": "Logística",
+    "level": "ING",
+    "terms": {
+      "7": [
+        "Diseño de redes logística",
+        "Habilidades Gerenciales",
+        "Inglés VI",
+        "Investigación de operaciones logísticas",
+        "Logística de Producción",
+        "Optativa I",
+        "Sostenibilidad ambiental en la cadena de suministros"
+      ]
+    }
+  },
+  {
+    "code": "ILCG",
+    "name": "Logística Comercial Global",
+    "level": "ING",
+    "terms": {
+      "10": [
+        "Administración de operaciones de tráfico",
+        "Administración de proyectos",
+        "Inglés IX",
+        "Integradora II",
+        "Metodología de la investigación",
+        "Negociación Empresarial",
+        "Redes de abastecimiento"
+      ]
+    }
+  },
+  {
+    "code": "IMI",
+    "name": "Mantenimiento Industrial",
+    "level": "ING",
+    "terms": {
+      "7": [
+        "Administración estratégica para mantenimiento",
+        "Física para ingeniería",
+        "Habilidades Gerenciales",
+        "Inglés VI",
+        "Instalaciones eléctricas",
+        "Métodos y sistemas de trabajo",
+        "Tribología"
+      ],
+      "10": [
+        "Ensayos no destructivos",
+        "Inglés IX",
+        "Integradora II",
+        "Negociación Empresarial",
+        "Proyectos Tecnologícos y de Servicos",
+        "Visualización y control de procesos"
+      ]
+    }
+  },
+  {
+    "code": "MI",
+    "name": "Mantenimiento Industrial",
+    "level": "TSU",
+    "terms": {
+      "1": [
+        "Comunicación y Habilidades Digítales",
+        "Desarrollo humano y valores",
+        "Dibujo industrial",
+        "Fundamentos de mantenimiento",
+        "Fundamentos matemáticos",
+        "Inglés I",
+        "Seguridad Industrial"
+      ],
+      "4": [
+        "Cálculo de Varias Variables",
+        "Electrónica digital",
+        "Inglés IV",
+        "Mantenimiento a procesos de manufactura",
+        "Máquinas Eléctricas",
+        "Sistemas neumáticos e hidráulicos",
+        "Ética Profesional"
+      ]
+    }
+  },
+  {
+    "code": "MERCA",
+    "name": "Mercadotecnia",
+    "level": "TSU",
+    "terms": {
+      "1": [
+        "Comunicación y Habilidades Digítales",
+        "Desarrollo humano y valores",
+        "Fundamentos de administración y entorno empresarial",
+        "Informática",
+        "Inglés I",
+        "Matemáticas",
+        "Mercadotecnia"
+      ],
+      "4": [
+        "Administración del tiempo",
+        "Diseño digital y multimedia",
+        "Gestión de ventas",
+        "Inglés IV",
+        "Mezcla Promocional",
+        "Sistema de Investigación de Mercados II",
+        "Ética Profesional"
+      ]
+    }
+  },
+  {
+    "code": "LNM",
+    "name": "Negocios y Mercadotecnia",
+    "level": "LIC",
+    "terms": {
+      "7": [
+        "Desarrollo de nuevos productos",
+        "Estadística aplicada a los negocios",
+        "Habilidades Gerenciales",
+        "Inglés VI",
+        "Mercadotecnia internacional",
+        "Planeación y organización del trabajo",
+        "Tendencias del mercado y consumidor global"
+      ],
+      "10": [
+        "Cadena de Suministro",
+        "Comunicación ejecutiva",
+        "Inglés IX",
+        "Integradora",
+        "Negociación Empresarial",
+        "Plan de negocios"
+      ]
+    }
+  },
+  {
+    "code": "IPAL",
+    "name": "Procesos Alimentarios",
+    "level": "ING",
+    "terms": {
+      "10": [
+        "Diseño de Plantas de Alimentos",
+        "Ingenieria económica de la industria de alimentos",
+        "Inglés IX",
+        "Integradora",
+        "Operaciones Unitarias III",
+        "Optativa II (Sistemas de calidad)"
+      ]
+    }
+  },
+  {
+    "code": "ISAUT",
+    "name": "Sistemas Automotrices",
+    "level": "ING",
+    "terms": {
+      "7": [
+        "Control de la producción",
+        "Habilidades Gerenciales",
+        "Inglés VI",
+        "Manufactura CAE",
+        "Manufactura esbelta",
+        "Sistemas embebidos",
+        "Tecnología del plastico"
+      ],
+      "10": [
+        "Análisis de sistemas de medición",
+        "Control de procesos automotrices",
+        "Inglés IX",
+        "Innovación Tecnologíca",
+        "Integradora",
+        "Negociación Empresarial"
+      ]
+    }
+  },
+  {
+    "code": "SAUT",
+    "name": "Sistemas Automotrices",
+    "level": "TSU",
+    "terms": {
+      "1": [
+        "Comunicación y Habilidades Digítales",
+        "Desarrollo Humano y valores",
+        "Fundamentos Matemáticos",
+        "Física",
+        "Inglés I",
+        "Materiales Automotrices",
+        "Metrología"
+      ],
+      "4": [
+        "Cálculo de Varias Variables",
+        "Electrónica Automotríz",
+        "Inglés IV",
+        "Mecánica de materiales",
+        "Seis Sigma",
+        "Sistemas neumáticos e hidráulicos",
+        "Ética Profesional"
+      ]
+    }
+  },
+  {
+    "code": "TAL",
+    "name": "Tecnología de Alimentos",
+    "level": "TSU",
+    "terms": {
+      "1": [
+        "Biología",
+        "Comunicación y Habilidades Digítales",
+        "Desarrollo Humano y Valores",
+        "Fundamentos Matemáticos",
+        "Inglés I",
+        "Metodología de la investigación",
+        "Química General"
+      ],
+      "4": [
+        "Análisis de alimentos",
+        "Cálculo de Varias Variables",
+        "Inglés IV",
+        "Inocuidad Alimentaria",
+        "Microbiologia de alimentos",
+        "Tecnología de alimentos II",
+        "Ética Profesional"
+      ]
+    }
+  },
+  {
+    "code": "ITIID",
+    "name": "Tecnologías de la Información e Innovación Digital",
+    "level": "ING",
+    "terms": {
+      "7": [
+        "Formulación de proyectos de tecnología",
+        "Fundamentos de la inteligencia artificial",
+        "Habilidades Gerenciales",
+        "Inglés VI",
+        "Optativa I",
+        "Seguridad Informática",
+        "Ética y legislación en tecnologias de la información"
+      ]
+    }
+  }
+]

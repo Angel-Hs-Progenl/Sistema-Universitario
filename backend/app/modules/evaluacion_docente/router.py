@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session, aliased
 from ...core.database import get_db
 from ...core.models import AccountEvent, Notification, User, now
 from ...core.security import PRODUCTION, current_user, require_role
+from .academic_catalog import candidates, explicit_program, program_label, same_program
 from .ai_service import analizar_con_ia as _analizar_con_proveedor
 from .analysis_provider_quota_service import segundos_de_pausa
 from .analysis_queue_service import registrar_tarea
@@ -222,7 +223,7 @@ def group_record(db, group_id, active=False):
 def group_conflict(db, name, career, academic_term):
     return any(
         re.sub(r"\s+", "", g.name).upper() == name
-        and normalized_group_text(g.career) == normalized_group_text(career)
+        and same_program(g.career, career, int(name[:-1]))
         and term_key(g.academic_term) == term_key(academic_term)
         for g in db.scalars(select(AcademicGroup)).all()
     )
@@ -280,6 +281,12 @@ def create_academic_group(payload: AcademicGroupPayload, user=Depends(evaluation
     lock_group_operations(db)
     name = canonical_group_name(payload.name)
     career = " ".join(payload.career.split())
+    program = explicit_program(career)
+    if program:
+        quarter = int(name[:-1])
+        if program["level"] == "TSU" and quarter > 6:
+            raise HTTPException(422, "Selecciona un cuatrimestre válido para TSU (1 a 6).")
+        career = program_label(program)
     academic_term = canonical_term(payload.academic_term)
     if group_conflict(db, name, career, academic_term):
         raise HTTPException(409, "Ya existe un grupo con ese nombre, carrera y periodo académico.")
@@ -417,6 +424,9 @@ def archive_group(group_id: int, user=Depends(evaluation_user), db: Session = De
 def next_group_values(group):
     name = canonical_group_name(group.name)
     quarter = int(name[:-1])
+    programs = candidates(group.career, quarter)
+    if quarter >= 6 and programs and any(p["level"] == "TSU" for p in programs):
+        raise HTTPException(422, "El grupo TSU requiere confirmar la continuidad académica. Registra el nuevo grupo y sus estudiantes autorizados de forma individual.")
     if quarter >= 11:
         raise HTTPException(422, "El grupo alcanzó el último cuatrimestre. Archívalo si corresponde.")
     term = canonical_term(group.academic_term)
