@@ -1,0 +1,84 @@
+
+{
+  "title": "Evaluación Docente / Encuesta de Satisfacción - Modalidad Presencial",
+  "options": [
+    {
+      "value": 1,
+      "label": "Nunca"
+    },
+    {
+      "value": 2,
+      "label": "2"
+    },
+    {
+      "value": 3,
+      "label": "3"
+    },
+    {
+      "value": 4,
+      "label": "Siempre"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "section": "Planeación",
+      "text": "¿El profesor informa al inicio del curso, de manera clara los objetivos, la planeación de la asignatura y los criterios de evaluación? (Contenido del tema).",
+      "weight": 1
+    },
+    {
+      "id": "q2",
+      "section": "Planeación",
+      "text": "¿El profesor inicia en tiempo y termina sus clases de acuerdo con el horario establecido? (Puntualidad).",
+      "weight": 1
+    },
+    {
+      "id": "q3",
+      "section": "Desarrollo de clase",
+      "text": "¿El profesor toma en cuenta tus conocimientos previos con respecto a la asignatura? (Experiencia previa).",
+      "weight": 1
+    },
+    {
+      "id": "q4",
+      "section": "Desarrollo de clase",
+      "text": "¿El profesor retoma y explora lo visto en la clase anterior? (Experiencia previa).",
+      "weight": 1
+    },
+    {
+      "id": "q5",
+      "section": "Desarrollo de clase",
+      "text": "¿El profesor propone casos prácticos a situaciones reales y/o cotidianas de acuerdo a los temas vistos en clase? (Interés).",
+      "weight": 1
+    },
+    {
+      "id": "q6",
+      "section": "Evaluación",
+      "text": "¿Retroalimenta las actividades, tareas y prácticas en tiempo y forma, y responde de manera clara tus inquietudes y dudas? (Comprensión).",
+      "weight": 1
+    },
+    {
+      "id": "q7",
+      "section": "Desarrollo de clase",
+      "text": "¿Fomenta la participación del grupo en su aprendizaje, a través de exposiciones, investigaciones, trabajos de campo, prácticas y demás actividades académicas en forma colaborativa o individual? (Interacción verbal).",
+      "weight": 1
+    },
+    {
+      "id": "q8",
+      "section": "Desarrollo de clase",
+      "text": "¿Promueve un trato respetuoso y de cordialidad entre el grupo y yo? (Ética).",
+      "weight": 1
+    },
+    {
+      "id": "q9",
+      "section": "Desarrollo de clase",
+      "text": "¿El profesor hace uso y promueve herramientas didácticas y tecnológicas en el grupo para su aprendizaje? (Material visual de apoyo).",
+      "weight": 1
+    },
+    {
+      "id": "q10",
+      "section": "Evaluación",
+      "text": "¿El profesor cumple con los contenidos y tiempos conforme a lo establecido al inicio del curso? (Cierre).",
+      "weight": 1
+    }
+  ]
+}
