@@ -21,6 +21,13 @@ else:
         "Las migraciones de grupos no admiten SQLite. Nunca uses la base de la aplicación."
     )
 os.environ["APP_ENV"] = "test"
+# Aislar la configuración de IA del entorno de desarrollo.
+os.environ["AI_COMMENT_ENGINE"] = "legacy"
+os.environ["AI_AUTO_ANALYSIS_ENABLED"] = "false"
+os.environ["AI_PROVIDER"] = "ollama"
+os.environ["AI_ALLOW_EXTERNAL_EVALUATIONS"] = "false"
+os.environ["GROQ_API_KEY"] = ""
+os.environ["OLLAMA_MODEL"] = "qwen2.5:1.5b"
 # Never inherit live OAuth/SMTP credentials from a developer's .env.
 os.environ["GOOGLE_CLIENT_ID"] = ""
 os.environ["GOOGLE_CLIENT_SECRET"] = ""
