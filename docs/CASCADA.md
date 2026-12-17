@@ -1,5 +1,9 @@
 # Plan de trabajo con metodología de cascada
 
+## Registro CR-005 · Dominio y certificado del servidor SIACA
+
+17 de diciembre de 2026. A petición del líder, SIACA pasó de la IP local `10.10.0.57` a `10.10.0.167`; se comprobó `netplan try` confirmado, el archivo de Netplan y respuestas HTTP 200 de la aplicación y API. La ruta pública `189.199.68.130:1443` llega a SIACA; Talentlink conserva 443. Se preparó un hook de Certbot para validar por TXT de DuckDNS sin exponer el token y se documentó el uso de `$http_host` para conservar el puerto en FastAPI. La emisión, instalación y renovación real del certificado, el origen público, SMTP y Google del servidor permanecen pendientes de verificación; el acceso por IP con certificado local no es HTTPS confiable para usuarios.
+
 ## Registro CR-005 · Validación del proxy y configuración
 
 17 de diciembre de 2026. El líder pospone la publicación por IP y solicita revisar únicamente nombres de variables, sin exponer valores o secretos, además de comprobar cómo llega HTTPS a FastAPI. La API valida el host público y el esquema interpretado desde un proxy confiable al operar en `production`; la validación de `APP_ORIGIN` ya no puede quedar eludida por una lista HTTPS en `APP_ORIGINS`. La comprobación de Google deja de imprimir el valor de `APP_ENV` y el callback. Se documenta el comando que lista solo nombres de `.env` y la cadena Nginx/Uvicorn. La configuración del proxy público de otro servidor y el certificado correspondiente siguen pendientes; estas pruebas no declaran implantación institucional.
