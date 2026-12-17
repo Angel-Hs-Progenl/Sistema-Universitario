@@ -2,7 +2,7 @@
 
 ## Registro CR-005 · Dominio y certificado del servidor SIACA
 
-17 de diciembre de 2026. A petición del líder, SIACA pasó de la IP local `10.10.0.57` a `10.10.0.167`; se comprobó `netplan try` confirmado, el archivo de Netplan y respuestas HTTP 200 de la aplicación y API. La ruta pública `189.199.68.130:1443` llega a SIACA; Talentlink conserva 443. Se preparó un hook de Certbot para validar por TXT de DuckDNS sin exponer el token y se documentó el uso de `$http_host` para conservar el puerto en FastAPI. La emisión, instalación y renovación real del certificado, el origen público, SMTP y Google del servidor permanecen pendientes de verificación; el acceso por IP con certificado local no es HTTPS confiable para usuarios.
+17 de diciembre de 2026. A petición del líder, SIACA pasó de la IP local `10.10.0.57` a `10.10.0.167`; se comprobó `netplan try` confirmado, el archivo de Netplan y respuestas HTTP 200 de la aplicación y API. La ruta pública `189.199.68.130:1443` llega a SIACA; Talentlink conserva 443. Se preparó un hook de Certbot para validar por TXT de DuckDNS sin exponer el token y se documentó el uso de `$http_host` para conservar el puerto en FastAPI. Certbot emitió el certificado y la renovación simulada pasó; `curl` aceptó la cadena pública. Tras la limpieza TXT inicial algunos resolvedores devolvieron un A vacío, aunque los DNS autoritativos sirvieron la IP correcta; el hook se corrigió para refrescar la IP pública sin `clear=true`, pendiente de repetir la prueba en el servidor. El origen público, SMTP y Google del servidor permanecen pendientes de verificación.
 
 ## Registro CR-005 · Validación del proxy y configuración
 

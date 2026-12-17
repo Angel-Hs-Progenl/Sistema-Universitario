@@ -68,11 +68,9 @@ def read_token():
     return token
 
 
-def update_txt(token, value=None):
+def update_duckdns(token, value=None):
     params = {"domains": SUBDOMAIN, "token": token}
-    if value is None:
-        params["clear"] = "true"
-    else:
+    if value is not None:
         params["txt"] = value
     url = "https://www.duckdns.org/update?" + urlencode(params)
     try:
@@ -81,7 +79,7 @@ def update_txt(token, value=None):
     except Exception:
         raise RuntimeError("No se pudo contactar a DuckDNS.") from None
     if result != "OK":
-        raise RuntimeError("DuckDNS rechazó la actualización TXT.")
+        raise RuntimeError("DuckDNS rechazó la actualización.")
 
 
 def challenge_value():
@@ -112,7 +110,7 @@ def dns_has_value(server, expected):
 
 def auth():
     value = challenge_value()
-    update_txt(read_token(), value)
+    update_duckdns(read_token(), value)
     deadline = time.monotonic() + 180
     while time.monotonic() < deadline:
         if all(dns_has_value(server, value) for server in DNS_SERVERS):
@@ -124,8 +122,10 @@ def auth():
 
 def cleanup():
     challenge_value()
-    update_txt(read_token())
-    print("Validación DNS retirada.")
+    # After clear=true, some resolvers temporarily returned no A record.
+    # Refresh IPv4 from this server's egress address instead.
+    update_duckdns(read_token())
+    print("IP pública actualizada en DuckDNS.")
 
 
 def main():
