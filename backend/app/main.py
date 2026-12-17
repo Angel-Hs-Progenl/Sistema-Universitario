@@ -6,7 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from .core.auth import router as auth_router
 from .core.google_oauth import router as google_router
 from .core.access import router as access_router
-from .core.security import ORIGINS, PRODUCTION
+from .core.security import ORIGINS, PRODUCTION, PUBLIC_HOST
 from .modules.titulacion.router import router as titles_router
 from .modules.becas.router import router as becas_router
 from .modules.evaluacion_docente.router import router as evaluations_router
@@ -31,6 +31,11 @@ app = FastAPI(
 
 @app.middleware("http")
 async def security(request: Request, call_next):
+    if PRODUCTION:
+        if request.headers.get("host", "").lower() != PUBLIC_HOST:
+            return JSONResponse({"detail": "Host no autorizado."}, status_code=400)
+        if request.url.scheme != "https":
+            return JSONResponse({"detail": "Se requiere HTTPS."}, status_code=400)
     if request.method not in ["GET", "HEAD", "OPTIONS"]:
         origin = request.headers.get("origin")
         if origin and origin.rstrip("/") not in ALLOWED_ORIGINS:

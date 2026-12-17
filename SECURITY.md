@@ -10,6 +10,8 @@ Solo docs/capturas contiene evidencia seleccionada para publicar, con cuentas y 
 
 No publicar GOOGLE_CLIENT_SECRET, tokens, códigos OAuth, cookies, capturas de accesos reales o exports de Cloud. El callback usa consultas sensibles: el inicio local desactiva access logs y el servidor institucional debe hacer lo mismo o redactarlos en su proxy. Los errores de base no imprimen parámetros personales. Consultar docs/ACCESO-INSTITUCIONAL.md antes de activar Google o vincular teléfonos reales.
 
+En producción, la API comprueba `Host` contra `APP_ORIGIN` y exige que Uvicorn reciba un esquema HTTPS desde un proxy confiable. `APP_ORIGIN` y `APP_ORIGINS` se validan por separado. La cadena de Nginx/Uvicorn y el comando que muestra **solo nombres** de `.env` están en [SEGURIDAD-PROXY.md](docs/SEGURIDAD-PROXY.md). No compartir la salida de comandos que muestren valores del entorno o la configuración completa de servicios.
+
 ## Antes de subir cambios
 
 ```powershell

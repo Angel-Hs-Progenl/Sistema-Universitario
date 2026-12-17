@@ -1,5 +1,9 @@
 # Plan de trabajo con metodología de cascada
 
+## Registro CR-005 · Validación del proxy y configuración
+
+17 de diciembre de 2026. El líder pospone la publicación por IP y solicita revisar únicamente nombres de variables, sin exponer valores o secretos, además de comprobar cómo llega HTTPS a FastAPI. La API valida el host público y el esquema interpretado desde un proxy confiable al operar en `production`; la validación de `APP_ORIGIN` ya no puede quedar eludida por una lista HTTPS en `APP_ORIGINS`. La comprobación de Google deja de imprimir el valor de `APP_ENV` y el callback. Se documenta el comando que lista solo nombres de `.env` y la cadena Nginx/Uvicorn. La configuración del proxy público de otro servidor y el certificado correspondiente siguen pendientes; estas pruebas no declaran implantación institucional.
+
 ## Registro CR-005 · Prueba local de Google Workspace
 
 12 de diciembre de 2026. Se configuró un cliente OAuth web en un proyecto de la organización para `http://127.0.0.1:5173/api/v1/auth/google/callback`; sus credenciales se guardaron solo en el `.env` local ignorado por Git. La primera prueba real llegó a Google, pero la biblioteca rechazó el token por un desfase breve del reloj. Se permite un margen de 120 segundos en la validación temporal del token firmado y se registra únicamente una categoría de error sin tokens ni datos de la cuenta. La repetición de la prueba llegó a la solicitud de acceso: Google verificó el correo y la aplicación dejó la cuenta nueva pendiente de revisión administrativa. Esto valida el flujo local, no habilita el servidor Ubuntu ni acredita una implantación institucional.

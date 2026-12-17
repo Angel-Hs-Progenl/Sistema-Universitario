@@ -4,6 +4,7 @@ import time
 import os
 import json
 from collections import defaultdict, deque
+from urllib.parse import urlsplit
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session as DBSession
 from .database import get_db
@@ -28,8 +29,33 @@ ORIGINS = {
     for value in os.getenv("APP_ORIGINS", ORIGIN).split(",")
     if value.strip()
 }
-if PRODUCTION and any(not origin.startswith("https://") for origin in ORIGINS):
-    raise RuntimeError("APP_ORIGIN debe utilizar HTTPS en producción.")
+
+
+def valid_https_origin(value):
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port  # También rechaza puertos mal formados.
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and bool(parsed.hostname)
+        and (port is None or port > 0)
+        and parsed.username is None
+        and parsed.password is None
+        and not parsed.path
+        and not parsed.query
+        and not parsed.fragment
+    )
+
+
+if PRODUCTION:
+    if not valid_https_origin(ORIGIN):
+        raise RuntimeError("APP_ORIGIN debe ser un origen HTTPS sin ruta en producción.")
+    if any(not valid_https_origin(origin) for origin in ORIGINS):
+        raise RuntimeError("APP_ORIGINS solo admite orígenes HTTPS en producción.")
+
+PUBLIC_HOST = urlsplit(ORIGIN).netloc.lower() if PRODUCTION else None
 
 
 def digest(value):

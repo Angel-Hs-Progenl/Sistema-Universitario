@@ -1,6 +1,7 @@
 """Comprobación de despliegue Google sin imprimir credenciales ni modificar datos."""
 
 import argparse
+from ipaddress import ip_address
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -24,10 +25,18 @@ def main():
     try:
         parsed = urlsplit(origin)
         loopback = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+        try:
+            ip_address(parsed.hostname or "")
+            raw_ip = True
+        except ValueError:
+            raw_ip = False
+        port = parsed.port
+        public_domain = bool(parsed.hostname) and "." in parsed.hostname and not raw_ip
         valid_origin = (
-            ((parsed.scheme == "http" and loopback) if args.local else (parsed.scheme == "https" and bool(parsed.hostname) and not loopback))
-            and not parsed.username
-            and not parsed.password
+            ((parsed.scheme == "http" and loopback) if args.local else (parsed.scheme == "https" and public_domain))
+            and (port is None or port > 0)
+            and parsed.username is None
+            and parsed.password is None
             and not parsed.path
             and not parsed.query
             and not parsed.fragment
@@ -38,14 +47,13 @@ def main():
     client_secret = bool(os.getenv("GOOGLE_CLIENT_SECRET", "").strip())
     exceptions = [entry.strip() for entry in os.getenv("GOOGLE_EXCEPTION_EMAILS", "").split(",") if entry.strip()]
 
-    print(f"APP_ENV: {environment}")
-    print(f"APP_ORIGIN {'local' if args.local else 'HTTPS público'}: {'sí' if valid_origin else 'pendiente'}")
-    if valid_origin:
-        print(f"Callback para Google Cloud: {origin}/api/v1/auth/google/callback")
+    expected_environment = "development" if args.local else "production"
+    print(f"APP_ENV esperado: {'sí' if environment == expected_environment else 'no'}")
+    print(f"APP_ORIGIN {'local' if args.local else 'HTTPS con dominio'}: {'sí' if valid_origin else 'pendiente'}")
     print(f"GOOGLE_CLIENT_ID presente: {'sí' if client_id else 'no'}")
     print(f"GOOGLE_CLIENT_SECRET presente: {'sí' if client_secret else 'no'}")
     print(f"Excepciones configuradas: {len(exceptions)}")
-    ready = environment == ("development" if args.local else "production") and valid_origin and client_id and client_secret
+    ready = environment == expected_environment and valid_origin and client_id and client_secret
 
     if args.database:
         database_url = os.getenv("DATABASE_URL", "")

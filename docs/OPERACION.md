@@ -95,7 +95,7 @@ Retención, cifrado externo, programación, offsite y objetivos RPO/RTO deben de
 
 La versión actual no se presenta como lista para producción. Antes del uso real: aprobación de requisitos y aviso legal, logo/paleta autorizados, TLS y proxy con límite de cuerpo, SMTP probado, SSO/MFA según módulo, rate limit compartido, antivirus/cuotas/conciliación de archivos, base con mínimos privilegios, monitoreo y política de logs sin datos personales, restauración demostrada y pruebas de carga/seguridad/aceptación con las áreas.
 
-Para servir la build React, el servidor web debe redirigir rutas del cliente a index.html y enviar `/api` a FastAPI bajo el mismo origen. Definir CSP para contenido y fuentes del propio origen; las fuentes ya se alojan localmente. El servidor Vite es únicamente de desarrollo. No se ha desplegado ni publicado un sitio.
+Para servir la build React, el servidor web debe redirigir rutas del cliente a index.html y enviar `/api` a FastAPI bajo el mismo origen. Definir CSP para contenido y fuentes del propio origen; las fuentes ya se alojan localmente. El servidor Vite es únicamente de desarrollo. La [guía del proxy](SEGURIDAD-PROXY.md) explica cómo verificar `Host`, HTTPS y solo los nombres de variables de `.env`; la publicación externa sigue pendiente.
 
 ## Operación de módulos integrados · CR-010
 
